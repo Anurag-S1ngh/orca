@@ -7,6 +7,7 @@ import { AllModelsFailedError, generateStructured } from "../models/router";
 import type { RunLog } from "../run-log";
 import { domainOf } from "../search/url";
 import type { PageText, ResearchInput } from "../types";
+import { mapWithConcurrency } from "../util/concurrency";
 import { scoreStrength } from "./strength";
 import type { Evidence } from "./types";
 import { SOURCE_TYPES, SPEND_BOXES } from "./types";
@@ -14,6 +15,8 @@ import { quoteWords, verifyQuote } from "./verify-quote";
 
 /** 4 pages x 5,000 chars is about 5k input tokens per call: fits free-tier limits. */
 export const PAGES_PER_CALL = 4;
+/** Batches in flight at once; low enough for free-tier rate limits. */
+export const BATCH_CONCURRENCY = 3;
 const CHARS_PER_PAGE = 5000;
 const ID_CHARS = 12;
 /** Above this share of evidence from one site, the founder is warned. */
@@ -178,7 +181,7 @@ export interface ExtractEvidenceOptions {
 /**
  * The AI only proposes evidence. Code then keeps a quote only if it really
  * appears on the page, scores its strength with fixed rules, and removes
- * duplicates. Batches run one after another to respect free-tier rate limits.
+ * duplicates. At most 3 batches run at once to stay inside free-tier rate limits.
  */
 export async function extractEvidence(
 	options: ExtractEvidenceOptions
@@ -190,30 +193,36 @@ export async function extractEvidence(
 	};
 	const seen = new Set<string>();
 
+	const batches: PageText[][] = [];
 	for (let i = 0; i < options.pages.length; i += PAGES_PER_CALL) {
-		const batch = options.pages.slice(i, i + PAGES_PER_CALL);
-		try {
-			// biome-ignore lint/performance/noAwaitInLoops: free tiers allow few requests per minute, so batches run in sequence
-			const { evidence, rejected } = await extractBatch(batch, options);
-			result.rejected.push(...rejected);
-			for (const e of evidence) {
-				addUnique(result.evidence, seen, e);
-			}
-		} catch (error) {
-			const fatal = !(
-				error instanceof AllModelsFailedError ||
-				error instanceof BudgetExceededError
-			);
-			if (fatal) {
+		batches.push(options.pages.slice(i, i + PAGES_PER_CALL));
+	}
+	const outcomes = await mapWithConcurrency(
+		batches,
+		BATCH_CONCURRENCY,
+		async (batch) => {
+			try {
+				return { batch, ...(await extractBatch(batch, options)) };
+			} catch (error) {
+				if (
+					error instanceof AllModelsFailedError ||
+					error instanceof BudgetExceededError
+				) {
+					return { batch, failed: true as const };
+				}
 				throw error;
 			}
-			result.failedUrls.push(...batch.map((p) => p.url));
-			if (error instanceof BudgetExceededError) {
-				result.failedUrls.push(
-					...options.pages.slice(i + PAGES_PER_CALL).map((p) => p.url)
-				);
-				break;
-			}
+		}
+	);
+	// Merge in page order so de-duplication is the same on every run.
+	for (const outcome of outcomes) {
+		if ("failed" in outcome) {
+			result.failedUrls.push(...outcome.batch.map((p) => p.url));
+			continue;
+		}
+		result.rejected.push(...outcome.rejected);
+		for (const e of outcome.evidence) {
+			addUnique(result.evidence, seen, e);
 		}
 	}
 
