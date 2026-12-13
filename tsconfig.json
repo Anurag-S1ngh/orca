@@ -1,0 +1,3 @@
+{
+  "extends": "@orca/config/tsconfig.base.json"
+}

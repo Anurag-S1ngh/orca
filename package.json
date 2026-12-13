@@ -1,0 +1,72 @@
+{
+  "name": "orca",
+  "private": true,
+  "type": "module",
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "zod": "^4.6.7",
+      "typescript": "^6.0.3",
+      "@types/node": "^26.6.6",
+      "varlock": "1.25.0",
+      "@cloudflare/workers-types": "^5.20261207.1",
+      "libsql": "0.5.29",
+      "@orpc/server": "^1.17.3",
+      "@orpc/openapi": "^1.17.3",
+      "@orpc/zod": "^1.17.3",
+      "lucide-react": "^1.89.0",
+      "next-themes": "^0.4.6",
+      "react": "^19.3.1",
+      "react-dom": "^19.3.1",
+      "sonner": "^2.0.8",
+      "@orpc/client": "^1.17.3",
+      "@tailwindcss/postcss": "^4.3.5",
+      "@types/react": "^19.3.0",
+      "@types/react-dom": "^19.3.0",
+      "tailwindcss": "^4.3.5"
+    }
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "check": "ultracite check",
+    "check-types": "turbo run check-types",
+    "db:generate": "turbo run db:generate -F @orca/db --",
+    "db:local": "turbo run db:local -F @orca/db --",
+    "db:migrate": "turbo run db:migrate -F @orca/db --",
+    "db:push": "turbo run db:push -F @orca/db --",
+    "db:studio": "turbo run db:studio -F @orca/db --",
+    "deploy": "turbo run deploy -F @orca/infra --",
+    "destroy": "turbo run destroy -F @orca/infra --",
+    "dev": "turbo run dev",
+    "dev:server": "turbo run dev:bare -F hono --",
+    "dev:web": "turbo run dev -F web --",
+    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+    "fix": "ultracite fix",
+    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+    "phase1": "bun run --cwd packages/engine phase1",
+    "prepare": "husky",
+    "test": "turbo run test"
+  },
+  "overrides": {
+    "@next/env": "npm:@varlock/nextjs-integration@2.0.1"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@cloudflare/workers-types": "catalog:",
+    "@orca/config": "workspace:*",
+    "@types/node": "catalog:",
+    "husky": "latest",
+    "lint-staged": "latest",
+    "turbo": "^2.11.14",
+    "typescript": "catalog:",
+    "ultracite": "8.3.2",
+    "varlock": "catalog:"
+  },
+  "packageManager": "bun@1.4.4"
+}

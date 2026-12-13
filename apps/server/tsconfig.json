@@ -1,0 +1,15 @@
+{
+  "extends": "@orca/config/tsconfig.base.json",
+  "references": [
+    { "path": "../../packages/api" },
+    { "path": "../../packages/engine" }
+  ],
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx"
+  }
+}
