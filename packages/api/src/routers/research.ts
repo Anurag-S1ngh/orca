@@ -1,11 +1,19 @@
 import type { Database } from "@orca/db";
-import { runEvents, runPages, runResults, runs } from "@orca/db/schema/index";
-import type { SearchResult } from "@orca/engine";
+import {
+	runEvents,
+	runEvidence,
+	runPages,
+	runResults,
+	runs,
+} from "@orca/db/schema/index";
+import type { PageText, SearchResult } from "@orca/engine";
 import {
 	Budget,
 	budgetUsageSchema,
 	buildCandidates,
 	DEFAULT_BUDGET,
+	PAGES_PER_CALL as EXTRACT_PAGES_PER_CALL,
+	extractEvidence,
 	mergeResults,
 	modelConfigFromEnv,
 	planQueries,
@@ -17,7 +25,7 @@ import {
 	selectPages,
 } from "@orca/engine";
 import { ORPCError } from "@orpc/server";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { publicProcedure } from "../index";
 import { DbCache } from "../services/db-cache";
@@ -32,6 +40,10 @@ const EVENTS_RETURNED = 200;
 
 const progressSchema = z.object({
 	searchedQueryIds: z.array(z.string()),
+	extractedUrls: z.array(z.string()).default([]),
+	/** Pages whose extraction failed in every model; skipped, can be retried later. */
+	failedExtractUrls: z.array(z.string()).default([]),
+	rejectedQuotes: z.number().int().default(0),
 });
 type Progress = z.infer<typeof progressSchema>;
 
@@ -84,7 +96,12 @@ export const researchRouter = {
 
 			const runId = crypto.randomUUID();
 			const now = new Date();
-			const progress: Progress = { searchedQueryIds: [] };
+			const progress: Progress = {
+				searchedQueryIds: [],
+				extractedUrls: [],
+				failedExtractUrls: [],
+				rejectedQuotes: 0,
+			};
 			await db.insert(runs).values({
 				id: runId,
 				status: "planned",
@@ -266,6 +283,93 @@ export const researchRouter = {
 			};
 		}),
 
+	/** Step 4: extract checked evidence from the next batch of pages. Call until `remaining` is 0. */
+	extract: publicProcedure
+		.input(runIdInput)
+		.handler(async ({ input, context }) => {
+			const { db, engineEnv } = context;
+			const run = await loadRun(db, input.runId);
+			const budget = new Budget(DEFAULT_BUDGET, run.usage);
+			const log = new DbRunLog();
+
+			const done = new Set([
+				...run.progress.extractedUrls,
+				...run.progress.failedExtractUrls,
+			]);
+			const okPages = await db
+				.select()
+				.from(runPages)
+				.where(and(eq(runPages.runId, input.runId), eq(runPages.status, "ok")))
+				.orderBy(asc(runPages.url));
+			const pending = okPages.filter((p) => !done.has(p.url));
+			const batch: PageText[] = pending
+				.slice(0, EXTRACT_PAGES_PER_CALL)
+				.map((p) => ({
+					url: p.url,
+					title: p.title ?? "",
+					text: p.text ?? "",
+					source: p.source === "fetched" ? "fetched" : "search_provider",
+					truncated: p.truncated ?? false,
+					queryIds: z.array(z.string()).parse(p.queryIds),
+					publishedDate: p.publishedDate ?? undefined,
+				}));
+
+			const result = await extractEvidence({
+				pages: batch,
+				input: run.input,
+				candidates: buildCandidates(modelConfigFromEnv(engineEnv)),
+				budget,
+				log,
+			});
+			await insertChunked(result.evidence, (chunk) =>
+				db
+					.insert(runEvidence)
+					.values(
+						chunk.map((e) => ({
+							...e,
+							runId: input.runId,
+							segment: e.segment ?? null,
+							price: e.price ?? null,
+							publishedDate: e.publishedDate ?? null,
+						}))
+					)
+					.onConflictDoNothing()
+			);
+
+			const failed = new Set(result.failedUrls);
+			const progress: Progress = {
+				...run.progress,
+				extractedUrls: [
+					...run.progress.extractedUrls,
+					...batch.filter((p) => !failed.has(p.url)).map((p) => p.url),
+				],
+				failedExtractUrls: [
+					...run.progress.failedExtractUrls,
+					...result.failedUrls,
+				],
+				rejectedQuotes: run.progress.rejectedQuotes + result.rejected.length,
+			};
+			const remaining = pending.length - batch.length;
+			await db
+				.update(runs)
+				.set({
+					status: remaining === 0 ? "extracted" : "extracting",
+					usage: budget.snapshot(),
+					progress,
+					updatedAt: new Date(),
+				})
+				.where(eq(runs.id, input.runId));
+			await log.flush(db, input.runId);
+
+			return {
+				evidence: result.evidence,
+				rejected: result.rejected,
+				failedUrls: result.failedUrls,
+				remaining,
+				usage: budget.snapshot(),
+			};
+		}),
+
 	/** Current state of a run, for the progress screen and replay. */
 	get: publicProcedure.input(runIdInput).handler(async ({ input, context }) => {
 		const { db } = context;
@@ -282,6 +386,11 @@ export const researchRouter = {
 			.from(runPages)
 			.where(eq(runPages.runId, input.runId))
 			.orderBy(asc(runPages.url));
+		const evidence = await db
+			.select()
+			.from(runEvidence)
+			.where(eq(runEvidence.runId, input.runId))
+			.orderBy(asc(runEvidence.url));
 		const events = await db
 			.select()
 			.from(runEvents)
@@ -298,6 +407,7 @@ export const researchRouter = {
 			usage: run.usage,
 			limits: DEFAULT_BUDGET,
 			pages: pageRows,
+			evidence,
 			events: events.reverse(),
 			createdAt: run.row.createdAt,
 		};
