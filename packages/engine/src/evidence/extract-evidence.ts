@@ -51,7 +51,7 @@ For each useful statement on the pages, return one item:
 - aboutTargetCustomer: true only if the quote is about the founder's target customer, not a different market.
 - price: only if the quote states a price.
 
-Rules: at most 6 items per page. Skip marketing fluff without facts, navigation text and cookie banners. Return no item for an irrelevant page. Evidence against is as valuable as evidence for.`;
+Rules: at most 6 items per page. Skip marketing fluff without facts, navigation text and cookie banners. The price of a market research report, ad or unrelated product is not evidence of customer spending. Return no item for an irrelevant page. Evidence against is as valuable as evidence for.`;
 
 function buildPrompt(input: ResearchInput, pages: readonly PageText[]): string {
 	const header = [
