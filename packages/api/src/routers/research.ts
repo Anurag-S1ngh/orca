@@ -1,0 +1,305 @@
+import type { Database } from "@orca/db";
+import { runEvents, runPages, runResults, runs } from "@orca/db/schema/index";
+import type { SearchResult } from "@orca/engine";
+import {
+	Budget,
+	budgetUsageSchema,
+	buildCandidates,
+	DEFAULT_BUDGET,
+	mergeResults,
+	modelConfigFromEnv,
+	planQueries,
+	queryPlanSchema,
+	readPages,
+	researchInputSchema,
+	SearchRouter,
+	searchProvidersFromEnv,
+	selectPages,
+} from "@orca/engine";
+import { ORPCError } from "@orpc/server";
+import { asc, desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { publicProcedure } from "../index";
+import { DbCache } from "../services/db-cache";
+import { DbRunLog } from "../services/db-run-log";
+
+/** Searches per call: small enough to finish well within a Worker request. */
+const SEARCHES_PER_CALL = 5;
+const PAGES_PER_CALL = 8;
+const MAX_STORED_RAW_CHARS = 20_000;
+const INSERT_CHUNK = 25;
+const EVENTS_RETURNED = 200;
+
+const progressSchema = z.object({
+	searchedQueryIds: z.array(z.string()),
+});
+type Progress = z.infer<typeof progressSchema>;
+
+const runIdInput = z.object({ runId: z.string().uuid() });
+
+async function loadRun(db: Database, runId: string) {
+	const [row] = await db.select().from(runs).where(eq(runs.id, runId)).limit(1);
+	if (!row) {
+		throw new ORPCError("NOT_FOUND", { message: "Research run not found" });
+	}
+	const plan = queryPlanSchema.safeParse(row.plan);
+	if (!plan.success) {
+		throw new ORPCError("CONFLICT", {
+			message: "This run has no search plan yet",
+		});
+	}
+	return {
+		row,
+		input: researchInputSchema.parse(row.input),
+		plan: plan.data,
+		usage: budgetUsageSchema.parse(row.usage),
+		progress: progressSchema.parse(row.progress),
+	};
+}
+
+async function insertChunked<T>(
+	items: T[],
+	insert: (chunk: T[]) => Promise<unknown>
+) {
+	for (let i = 0; i < items.length; i += INSERT_CHUNK) {
+		// biome-ignore lint/performance/noAwaitInLoops: chunks are written in order to stay under SQLite's parameter limit
+		await insert(items.slice(i, i + INSERT_CHUNK));
+	}
+}
+
+export const researchRouter = {
+	/** Step 1: create a run and plan the searches. */
+	start: publicProcedure
+		.input(researchInputSchema)
+		.handler(async ({ input, context }) => {
+			const { db, engineEnv } = context;
+			const budget = new Budget(DEFAULT_BUDGET);
+			const log = new DbRunLog();
+			const plan = await planQueries({
+				input,
+				candidates: buildCandidates(modelConfigFromEnv(engineEnv)),
+				budget,
+				log,
+			});
+
+			const runId = crypto.randomUUID();
+			const now = new Date();
+			const progress: Progress = { searchedQueryIds: [] };
+			await db.insert(runs).values({
+				id: runId,
+				status: "planned",
+				input,
+				plan,
+				usage: budget.snapshot(),
+				progress,
+				createdAt: now,
+				updatedAt: now,
+			});
+			await log.flush(db, runId);
+
+			return { runId, plan, usage: budget.snapshot(), limits: budget.limits };
+		}),
+
+	/** Step 2: run the next batch of planned searches. Call until `remaining` is 0. */
+	search: publicProcedure
+		.input(
+			runIdInput.extend({
+				queryIds: z.array(z.string()).max(SEARCHES_PER_CALL).optional(),
+			})
+		)
+		.handler(async ({ input, context }) => {
+			const { db, engineEnv } = context;
+			const run = await loadRun(db, input.runId);
+			const done = new Set(run.progress.searchedQueryIds);
+			const pending = run.plan.queries.filter((q) => !done.has(q.id));
+			const batch = input.queryIds
+				? pending.filter((q) => input.queryIds?.includes(q.id))
+				: pending.slice(0, SEARCHES_PER_CALL);
+
+			const budget = new Budget(DEFAULT_BUDGET, run.usage);
+			const log = new DbRunLog();
+			const router = new SearchRouter({
+				providers: searchProvidersFromEnv(engineEnv),
+				cache: new DbCache(db),
+				budget,
+				log,
+				region: run.input.region,
+			});
+			const { results, outcomes } = await router.runQueries(batch);
+
+			await insertChunked(results, (chunk) =>
+				db
+					.insert(runResults)
+					.values(
+						chunk.map((r: SearchResult) => ({
+							runId: input.runId,
+							queryId: r.queryId,
+							url: r.url,
+							title: r.title,
+							snippet: r.snippet,
+							provider: r.provider,
+							rank: r.rank,
+							rawContent: r.rawContent?.slice(0, MAX_STORED_RAW_CHARS) ?? null,
+							publishedDate: r.publishedDate ?? null,
+						}))
+					)
+					.onConflictDoNothing()
+			);
+
+			const searchedQueryIds = [...done, ...batch.map((q) => q.id)];
+			const remaining = run.plan.queries.length - searchedQueryIds.length;
+			await db
+				.update(runs)
+				.set({
+					status: remaining === 0 ? "searched" : "searching",
+					usage: budget.snapshot(),
+					progress: { ...run.progress, searchedQueryIds },
+					updatedAt: new Date(),
+				})
+				.where(eq(runs.id, input.runId));
+			await log.flush(db, input.runId);
+
+			return { outcomes, remaining, usage: budget.snapshot() };
+		}),
+
+	/** Step 3: read the next batch of pages. Call until `remaining` is 0. */
+	read: publicProcedure
+		.input(
+			runIdInput.extend({
+				max: z.number().int().min(1).max(10).default(PAGES_PER_CALL),
+			})
+		)
+		.handler(async ({ input, context }) => {
+			const { db } = context;
+			const run = await loadRun(db, input.runId);
+			const budget = new Budget(DEFAULT_BUDGET, run.usage);
+			const log = new DbRunLog();
+
+			const resultRows = await db
+				.select()
+				.from(runResults)
+				.where(eq(runResults.runId, input.runId));
+			const attempted = await db
+				.select({ url: runPages.url })
+				.from(runPages)
+				.where(eq(runPages.runId, input.runId));
+			const merged = mergeResults(
+				resultRows.map((r) => ({
+					...r,
+					rawContent: r.rawContent ?? undefined,
+					publishedDate: r.publishedDate ?? undefined,
+				}))
+			);
+			const queryOrder = run.plan.queries.map((q) => q.id);
+			const exclude = new Set(attempted.map((a) => a.url));
+			const budgetLeft = budget.remaining("pages");
+			const targets = selectPages(
+				merged,
+				queryOrder,
+				Math.min(input.max, budgetLeft),
+				exclude
+			);
+
+			const { pages, failures } = await readPages({
+				targets,
+				budget,
+				cache: new DbCache(db),
+				log,
+			});
+			const queryIdsByUrl = new Map(targets.map((t) => [t.url, t.queryIds]));
+			const rows = [
+				...pages.map((p) => ({
+					runId: input.runId,
+					url: p.url,
+					status: "ok",
+					title: p.title,
+					text: p.text,
+					source: p.source,
+					truncated: p.truncated,
+					queryIds: p.queryIds,
+					publishedDate: p.publishedDate ?? null,
+					failureReason: null,
+				})),
+				...failures.map((f) => ({
+					runId: input.runId,
+					url: f.url,
+					status: "failed",
+					title: null,
+					text: null,
+					source: null,
+					truncated: null,
+					queryIds: queryIdsByUrl.get(f.url) ?? [],
+					publishedDate: null,
+					failureReason: f.reason,
+				})),
+			];
+			await insertChunked(rows, (chunk) =>
+				db.insert(runPages).values(chunk).onConflictDoNothing()
+			);
+
+			const unread = merged.filter(
+				(m) => !(exclude.has(m.url) || queryIdsByUrl.has(m.url))
+			).length;
+			const remaining = Math.min(unread, budget.remaining("pages"));
+			await db
+				.update(runs)
+				.set({
+					status: remaining === 0 ? "read" : "reading",
+					usage: budget.snapshot(),
+					updatedAt: new Date(),
+				})
+				.where(eq(runs.id, input.runId));
+			await log.flush(db, input.runId);
+
+			return {
+				pages: pages.map((p) => ({
+					url: p.url,
+					title: p.title,
+					source: p.source,
+					chars: p.text.length,
+					truncated: p.truncated,
+					queryIds: p.queryIds,
+				})),
+				failures,
+				remaining,
+				usage: budget.snapshot(),
+			};
+		}),
+
+	/** Current state of a run, for the progress screen and replay. */
+	get: publicProcedure.input(runIdInput).handler(async ({ input, context }) => {
+		const { db } = context;
+		const run = await loadRun(db, input.runId);
+		const pageRows = await db
+			.select({
+				url: runPages.url,
+				status: runPages.status,
+				title: runPages.title,
+				source: runPages.source,
+				failureReason: runPages.failureReason,
+				queryIds: runPages.queryIds,
+			})
+			.from(runPages)
+			.where(eq(runPages.runId, input.runId))
+			.orderBy(asc(runPages.url));
+		const events = await db
+			.select()
+			.from(runEvents)
+			.where(eq(runEvents.runId, input.runId))
+			.orderBy(desc(runEvents.id))
+			.limit(EVENTS_RETURNED);
+
+		return {
+			runId: run.row.id,
+			status: run.row.status,
+			input: run.input,
+			plan: run.plan,
+			progress: run.progress,
+			usage: run.usage,
+			limits: DEFAULT_BUDGET,
+			pages: pageRows,
+			events: events.reverse(),
+			createdAt: run.row.createdAt,
+		};
+	}),
+};
