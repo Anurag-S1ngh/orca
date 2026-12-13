@@ -6,9 +6,19 @@ import type { Budget } from "../budget";
 import type { RunLog } from "../run-log";
 
 export interface ModelConfig {
+	/** Local dev only (paid OpenCode Go). Never passed to the deployed Worker. */
+	devOpencodeGoApiKey?: string;
 	googleApiKey?: string;
 	openrouterApiKey?: string;
 }
+
+/**
+ * Local development only: DeepSeek V4.1 Flash on the paid OpenCode Go plan.
+ * Paid runtime models break the hackathon's Equal Access rule, so the server
+ * never passes this key; only the CLI and eval scripts use it.
+ */
+export const DEV_MODEL = "deepseek-v4.1-flash";
+const DEV_SESSION = `orca-dev-${crypto.randomUUID()}`;
 
 /** Open-weight Gemma 4, free tier only (Equal Access AI Policy). */
 export const GEMMA = {
@@ -21,7 +31,7 @@ export const GEMMA = {
 export interface ModelCandidate {
 	model: LanguageModel;
 	modelId: string;
-	provider: "google" | "openrouter" | "test";
+	provider: "opencode-go" | "google" | "openrouter" | "test";
 }
 
 /**
@@ -30,6 +40,23 @@ export interface ModelCandidate {
  */
 export function buildCandidates(config: ModelConfig): ModelCandidate[] {
 	const candidates: ModelCandidate[] = [];
+	if (config.devOpencodeGoApiKey) {
+		const go = createOpenAICompatible({
+			name: "opencode-go",
+			baseURL: "https://opencode.ai/inference/go/v1",
+			apiKey: config.devOpencodeGoApiKey,
+			// Go asks clients to identify themselves and send a stable session id.
+			headers: {
+				"User-Agent": "orca-dev/0.1",
+				"x-opencode-session": DEV_SESSION,
+			},
+		});
+		candidates.push({
+			provider: "opencode-go",
+			modelId: DEV_MODEL,
+			model: go(DEV_MODEL),
+		});
+	}
 	if (config.googleApiKey) {
 		const google = createOpenAICompatible({
 			name: "google",

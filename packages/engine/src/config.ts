@@ -9,6 +9,8 @@ export interface EngineEnv {
 	/** Set to "false" to disable the keyless DuckDuckGo fallback. */
 	ENABLE_DUCKDUCKGO?: string;
 	GOOGLE_API_KEY?: string;
+	/** Local dev only (paid). The server context never forwards it. */
+	OPENCODE_GO_API_KEY?: string;
 	OPENROUTER_API_KEY?: string;
 	SEARXNG_URL?: string;
 	TAVILY_API_KEY?: string;
@@ -21,6 +23,7 @@ function value(v: string | undefined): string | undefined {
 
 export function modelConfigFromEnv(env: EngineEnv): ModelConfig {
 	return {
+		devOpencodeGoApiKey: value(env.OPENCODE_GO_API_KEY),
 		googleApiKey: value(env.GOOGLE_API_KEY),
 		openrouterApiKey: value(env.OPENROUTER_API_KEY),
 	};
