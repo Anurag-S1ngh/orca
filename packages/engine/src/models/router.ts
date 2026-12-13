@@ -96,6 +96,12 @@ export interface StructuredResult<T> {
 const MAX_ERROR_CHARS = 300;
 
 function describeError(error: unknown): string {
+	if (NoObjectGeneratedError.isInstance(error)) {
+		return `${error.message} Raw text: ${error.text ?? ""}`.slice(
+			0,
+			MAX_ERROR_CHARS
+		);
+	}
 	if (APICallError.isInstance(error)) {
 		return `${error.message}: ${error.responseBody ?? ""}`.slice(
 			0,
