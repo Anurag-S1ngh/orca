@@ -10,9 +10,11 @@ export interface ModelConfig {
 	openrouterApiKey?: string;
 }
 
-/** Open-weight Gemma 4 31B, free tier only (Equal Access AI Policy). Same model on both routes. */
+/** Open-weight Gemma 4, free tier only (Equal Access AI Policy). */
 export const GEMMA = {
 	google: "gemma-4-31b-it",
+	/** Smaller MoE on separate capacity; answers when 31B is overloaded. */
+	googleFallback: "gemma-4-26b-a4b-it",
 	openrouter: "google/gemma-4-31b-it:free",
 } as const;
 
@@ -23,8 +25,8 @@ export interface ModelCandidate {
 }
 
 /**
- * Google AI Studio first (the user's own free quota), then OpenRouter's
- * shared free pool, which is often rate-limited.
+ * Gemma 4 31B, then Gemma 4 26B, on Google AI Studio (the user's own free
+ * quota), then Gemma 4 31B on OpenRouter's shared free pool.
  */
 export function buildCandidates(config: ModelConfig): ModelCandidate[] {
 	const candidates: ModelCandidate[] = [];
@@ -36,11 +38,18 @@ export function buildCandidates(config: ModelConfig): ModelCandidate[] {
 			// json_schema mode; plain JSON mode leaks Gemma's <thought> text into the answer.
 			supportsStructuredOutputs: true,
 		});
-		candidates.push({
-			provider: "google",
-			modelId: GEMMA.google,
-			model: google(GEMMA.google),
-		});
+		candidates.push(
+			{
+				provider: "google",
+				modelId: GEMMA.google,
+				model: google(GEMMA.google),
+			},
+			{
+				provider: "google",
+				modelId: GEMMA.googleFallback,
+				model: google(GEMMA.googleFallback),
+			}
+		);
 	}
 	if (config.openrouterApiKey) {
 		const openrouter = createOpenAICompatible({
