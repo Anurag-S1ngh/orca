@@ -2,6 +2,7 @@ export * from "./budget";
 export * from "./cache";
 export * from "./config";
 export * from "./evidence/extract-evidence";
+export * from "./evidence/headline";
 export * from "./evidence/strength";
 export * from "./evidence/types";
 export * from "./evidence/verify-quote";
