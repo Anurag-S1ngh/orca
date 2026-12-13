@@ -11,8 +11,10 @@ import {
 	Budget,
 	budgetUsageSchema,
 	buildCandidates,
+	computeHeadline,
 	DEFAULT_BUDGET,
 	PAGES_PER_CALL as EXTRACT_PAGES_PER_CALL,
+	evidenceSchema,
 	extractEvidence,
 	mergeResults,
 	modelConfigFromEnv,
@@ -46,6 +48,21 @@ const progressSchema = z.object({
 	rejectedQuotes: z.number().int().default(0),
 });
 type Progress = z.infer<typeof progressSchema>;
+
+const voteSchema = z.enum(["relevant", "not_relevant"]).nullable();
+
+/** DB row -> engine evidence with the founder's vote; JSON columns are validated here. */
+function toVotedEvidence(row: typeof runEvidence.$inferSelect) {
+	return {
+		...evidenceSchema.parse({
+			...row,
+			segment: row.segment ?? undefined,
+			price: row.price ?? undefined,
+			publishedDate: row.publishedDate ?? undefined,
+		}),
+		founderVote: voteSchema.parse(row.founderVote),
+	};
+}
 
 const runIdInput = z.object({ runId: z.string().uuid() });
 
@@ -370,6 +387,38 @@ export const researchRouter = {
 			};
 		}),
 
+	/** Checkpoint: the founder marks a piece of evidence relevant or not; the headline is recomputed. */
+	vote: publicProcedure
+		.input(
+			runIdInput.extend({
+				evidenceId: z.string(),
+				vote: voteSchema,
+			})
+		)
+		.handler(async ({ input, context }) => {
+			const { db } = context;
+			const updated = await db
+				.update(runEvidence)
+				.set({ founderVote: input.vote })
+				.where(
+					and(
+						eq(runEvidence.runId, input.runId),
+						eq(runEvidence.id, input.evidenceId)
+					)
+				)
+				.returning({ id: runEvidence.id });
+			if (updated.length === 0) {
+				throw new ORPCError("NOT_FOUND", {
+					message: "Evidence not found in this run",
+				});
+			}
+			const rows = await db
+				.select()
+				.from(runEvidence)
+				.where(eq(runEvidence.runId, input.runId));
+			return { headline: computeHeadline(rows.map(toVotedEvidence)) };
+		}),
+
 	/** Current state of a run, for the progress screen and replay. */
 	get: publicProcedure.input(runIdInput).handler(async ({ input, context }) => {
 		const { db } = context;
@@ -408,6 +457,7 @@ export const researchRouter = {
 			limits: DEFAULT_BUDGET,
 			pages: pageRows,
 			evidence,
+			headline: computeHeadline(evidence.map(toVotedEvidence)),
 			events: events.reverse(),
 			createdAt: run.row.createdAt,
 		};
