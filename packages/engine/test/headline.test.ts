@@ -80,7 +80,8 @@ describe("computeHeadline", () => {
 	test("summarises monthly prices of paid tools per currency", () => {
 		const h = computeHeadline([
 			item({ price: { amount: 24, currency: "eur", period: "month" } }),
-			item({ price: { amount: 59, currency: "EUR", period: "par mois" } }),
+			item({ price: { amount: 59, currency: "€", period: "par mois" } }),
+			item({ price: { amount: 30, currency: "euros", period: "month" } }),
 			item({ price: { amount: 300, currency: "EUR", period: "year" } }),
 			item({
 				spendBox: "paid_person",
@@ -88,7 +89,7 @@ describe("computeHeadline", () => {
 			}),
 		]);
 		expect(h.monthlyPrices).toEqual([
-			{ currency: "EUR", min: 24, max: 59, count: 2 },
+			{ currency: "EUR", min: 24, max: 59, count: 3 },
 		]);
 	});
 });

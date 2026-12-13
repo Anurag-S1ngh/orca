@@ -13,6 +13,23 @@ const VERDICT_SHARE = 0.4;
 /** Below this share of weight against, warn that counter-evidence is thin. */
 const THIN_AGAINST_SHARE = 0.2;
 const MONTHLY = /month|mois|\bmo\b|mensuel/iu;
+const CURRENCY_ALIASES: Record<string, string> = {
+	"€": "EUR",
+	EURO: "EUR",
+	EUROS: "EUR",
+	$: "USD",
+	US$: "USD",
+	DOLLAR: "USD",
+	DOLLARS: "USD",
+	"£": "GBP",
+	POUND: "GBP",
+	POUNDS: "GBP",
+};
+
+function normalizeCurrency(currency: string): string {
+	const upper = currency.trim().toUpperCase();
+	return CURRENCY_ALIASES[upper] ?? upper;
+}
 
 export interface Headline {
 	/** Spend Map: items per box, split by stance. */
@@ -45,7 +62,7 @@ function monthlyPrices(items: readonly Voted[]): Headline["monthlyPrices"] {
 			MONTHLY.test(e.price.period) &&
 			e.price.amount > 0
 		) {
-			const currency = e.price.currency.toUpperCase();
+			const currency = normalizeCurrency(e.price.currency);
 			byCurrency.set(currency, [
 				...(byCurrency.get(currency) ?? []),
 				e.price.amount,
