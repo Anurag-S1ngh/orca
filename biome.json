@@ -33,7 +33,8 @@
       "!**/.source",
       "!**/convex/_generated",
       "!**/.runs",
-      "!packages/ui/src/components"
+      "!packages/ui/src/components",
+      "!**/src/env.ts"
     ]
   },
   "formatter": {
