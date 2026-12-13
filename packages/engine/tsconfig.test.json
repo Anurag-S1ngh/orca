@@ -1,0 +1,8 @@
+{
+  "extends": "@orca/config/tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node", "bun", "@cloudflare/workers-types"]
+  },
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
+}
