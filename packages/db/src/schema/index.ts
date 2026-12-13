@@ -97,3 +97,28 @@ export const runEvents = sqliteTable(
 	},
 	(t) => [index("run_events_run_idx").on(t.runId)]
 );
+
+/** Checked evidence of a run. Quote and strength come from code, not the model. */
+export const runEvidence = sqliteTable(
+	"run_evidence",
+	{
+		runId: text()
+			.notNull()
+			.references(() => runs.id, { onDelete: "cascade" }),
+		id: text().notNull(),
+		url: text().notNull(),
+		quote: text().notNull(),
+		sourceType: text().notNull(),
+		spendBox: text().notNull(),
+		stance: text().notNull(),
+		aboutTargetCustomer: integer({ mode: "boolean" }).notNull(),
+		segment: text(),
+		price: text({ mode: "json" }),
+		strength: text().notNull(),
+		publishedDate: text(),
+		queryIds: text({ mode: "json" }).notNull(),
+		/** The founder's review: "relevant", "not_relevant" or null (not reviewed yet). */
+		founderVote: text(),
+	},
+	(t) => [primaryKey({ columns: [t.runId, t.id] })]
+);
