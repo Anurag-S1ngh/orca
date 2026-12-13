@@ -1,8 +1,12 @@
 {
   "extends": "@orca/config/tsconfig.base.json",
   "references": [
-    { "path": "../../packages/api" },
-    { "path": "../../packages/engine" }
+    {
+      "path": "../../packages/api"
+    },
+    {
+      "path": "../../packages/engine"
+    }
   ],
   "compilerOptions": {
     "noEmit": true,
@@ -10,6 +14,7 @@
       "@/*": ["./src/*"]
     },
     "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx"
+    "jsxImportSource": "hono/jsx",
+    "types": ["node", "bun", "@cloudflare/workers-types"]
   }
 }

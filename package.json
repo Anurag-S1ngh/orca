@@ -41,7 +41,7 @@
     "deploy": "turbo run deploy -F @orca/infra --",
     "destroy": "turbo run destroy -F @orca/infra --",
     "dev": "turbo run dev",
-    "dev:server": "turbo run dev:bare -F hono --",
+    "dev:server": "bun run --cwd apps/server dev:bun",
     "dev:web": "turbo run dev -F web --",
     "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
     "fix": "ultracite fix",

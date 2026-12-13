@@ -6,6 +6,7 @@
     "build": "tsc -b ../../packages/api && tsdown",
     "check-types": "tsc -b ../../packages/api && tsc --noEmit",
     "compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server",
+    "dev:bun": "bun --env-file=.env --preload ./dev/cloudflare-shim.ts --watch dev/serve.ts",
     "env:generate": "varlock codegen"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "@cloudflare/workers-types": "catalog:",
     "@orca/config": "workspace:*",
     "@orca/infra": "workspace:*",
+    "@types/bun": "^1.4.5",
     "@types/node": "catalog:",
     "tsdown": "^0.23.7",
     "typescript": "catalog:"

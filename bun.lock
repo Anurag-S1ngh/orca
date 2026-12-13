@@ -38,6 +38,7 @@
         "@cloudflare/workers-types": "catalog:",
         "@orca/config": "workspace:*",
         "@orca/infra": "workspace:*",
+        "@types/bun": "^1.4.5",
         "@types/node": "catalog:",
         "tsdown": "^0.23.7",
         "typescript": "catalog:",
