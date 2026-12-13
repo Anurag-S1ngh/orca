@@ -1,4 +1,4 @@
-export type RunStep = "plan" | "search" | "read" | "model";
+export type RunStep = "plan" | "search" | "read" | "extract" | "model";
 export type RunEventLevel = "info" | "warn" | "error";
 
 export interface RunEvent {
