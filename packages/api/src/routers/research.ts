@@ -8,12 +8,13 @@ import {
 } from "@orca/db/schema/index";
 import type { PageText, SearchResult } from "@orca/engine";
 import {
+	BATCH_CONCURRENCY,
 	Budget,
 	budgetUsageSchema,
 	buildCandidates,
 	computeHeadline,
 	DEFAULT_BUDGET,
-	PAGES_PER_CALL as EXTRACT_PAGES_PER_CALL,
+	PAGES_PER_CALL as EXTRACT_PAGES_PER_BATCH,
 	evidenceSchema,
 	extractEvidence,
 	mergeResults,
@@ -40,12 +41,26 @@ const MAX_STORED_RAW_CHARS = 20_000;
 const INSERT_CHUNK = 25;
 const EVENTS_RETURNED = 200;
 
+const guessSchema = z.object({
+	pays: z.enum(["yes", "partly", "no"]),
+});
+const decisionSchema = z.object({
+	choice: z.enum(["go", "change_target", "stop"]),
+	reason: z.string().trim().min(10).max(2000),
+	changeMyMind: z.string().trim().min(10).max(2000),
+	decidedAt: z.string(),
+});
+
 const progressSchema = z.object({
 	searchedQueryIds: z.array(z.string()),
 	extractedUrls: z.array(z.string()).default([]),
 	/** Pages whose extraction failed in every model; skipped, can be retried later. */
 	failedExtractUrls: z.array(z.string()).default([]),
 	rejectedQuotes: z.number().int().default(0),
+	/** Checkpoint 1: the founder's guess, made before any result is shown. */
+	guess: guessSchema.optional(),
+	/** Final checkpoint: the founder's decision. The agent never fills this in. */
+	decision: decisionSchema.optional(),
 });
 type Progress = z.infer<typeof progressSchema>;
 
@@ -99,13 +114,14 @@ async function insertChunked<T>(
 export const researchRouter = {
 	/** Step 1: create a run and plan the searches. */
 	start: publicProcedure
-		.input(researchInputSchema)
+		.input(researchInputSchema.extend({ guess: guessSchema }))
 		.handler(async ({ input, context }) => {
 			const { db, engineEnv } = context;
+			const { guess, ...research } = input;
 			const budget = new Budget(DEFAULT_BUDGET);
 			const log = new DbRunLog();
 			const plan = await planQueries({
-				input,
+				input: research,
 				candidates: buildCandidates(modelConfigFromEnv(engineEnv)),
 				budget,
 				log,
@@ -118,11 +134,12 @@ export const researchRouter = {
 				extractedUrls: [],
 				failedExtractUrls: [],
 				rejectedQuotes: 0,
+				guess,
 			};
 			await db.insert(runs).values({
 				id: runId,
 				status: "planned",
-				input,
+				input: research,
 				plan,
 				usage: budget.snapshot(),
 				progress,
@@ -320,7 +337,7 @@ export const researchRouter = {
 				.orderBy(asc(runPages.url));
 			const pending = okPages.filter((p) => !done.has(p.url));
 			const batch: PageText[] = pending
-				.slice(0, EXTRACT_PAGES_PER_CALL)
+				.slice(0, EXTRACT_PAGES_PER_BATCH * BATCH_CONCURRENCY)
 				.map((p) => ({
 					url: p.url,
 					title: p.title ?? "",
@@ -417,6 +434,24 @@ export const researchRouter = {
 				.from(runEvidence)
 				.where(eq(runEvidence.runId, input.runId));
 			return { headline: computeHeadline(rows.map(toVotedEvidence)) };
+		}),
+
+	/** Final checkpoint: the founder records the decision and what would change their mind. */
+	decide: publicProcedure
+		.input(runIdInput.extend(decisionSchema.omit({ decidedAt: true }).shape))
+		.handler(async ({ input, context }) => {
+			const { db } = context;
+			const run = await loadRun(db, input.runId);
+			const { runId, ...decision } = input;
+			const progress: Progress = {
+				...run.progress,
+				decision: { ...decision, decidedAt: new Date().toISOString() },
+			};
+			await db
+				.update(runs)
+				.set({ status: "decided", progress, updatedAt: new Date() })
+				.where(eq(runs.id, runId));
+			return { decision: progress.decision };
 		}),
 
 	/** Current state of a run, for the progress screen and replay. */
