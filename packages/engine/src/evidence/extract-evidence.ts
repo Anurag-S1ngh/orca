@@ -10,7 +10,7 @@ import type { PageText, ResearchInput } from "../types";
 import { scoreStrength } from "./strength";
 import type { Evidence } from "./types";
 import { SOURCE_TYPES, SPEND_BOXES } from "./types";
-import { verifyQuote } from "./verify-quote";
+import { quoteWords, verifyQuote } from "./verify-quote";
 
 /** 4 pages x 5,000 chars is about 5k input tokens per call: fits free-tier limits. */
 export const PAGES_PER_CALL = 4;
@@ -19,6 +19,8 @@ const ID_CHARS = 12;
 /** Above this share of evidence from one site, the founder is warned. */
 const MAX_DOMAIN_SHARE = 0.5;
 const MIN_ITEMS_FOR_DIVERSITY_CHECK = 4;
+/** Two quotes from one page overlap when this share of the shorter one's words is in the longer one. */
+const OVERLAP_SHARE = 0.8;
 
 // Flat and without array limits: Google's structured output rejects complex schemas.
 const modelItemSchema = z.object({
@@ -103,6 +105,36 @@ async function toEvidence(
 	return { ...draft, id, strength: scoreStrength(draft) };
 }
 
+function overlaps(a: Evidence, b: Evidence): boolean {
+	if (a.url !== b.url) {
+		return false;
+	}
+	const [short, long] = [quoteWords(a.quote), quoteWords(b.quote)].sort(
+		(x, y) => x.length - y.length
+	);
+	const longSet = new Set(long);
+	const shared = (short ?? []).filter((w) => longSet.has(w)).length;
+	return shared / Math.max(1, short?.length ?? 0) >= OVERLAP_SHARE;
+}
+
+/** Adds evidence unless it repeats a quote already kept; of two overlapping quotes, the longer wins. */
+function addUnique(kept: Evidence[], seen: Set<string>, e: Evidence): void {
+	const key = `${domainOf(e.url)}\n${e.quote.toLowerCase()}`;
+	if (seen.has(key)) {
+		return;
+	}
+	seen.add(key);
+	const index = kept.findIndex((k) => overlaps(k, e));
+	const existing = kept[index];
+	if (!existing) {
+		kept.push(e);
+		return;
+	}
+	if (e.quote.length > existing.quote.length) {
+		kept[index] = e;
+	}
+}
+
 function isEvidence(value: Evidence | RejectedQuote): value is Evidence {
 	return "id" in value;
 }
@@ -165,11 +197,7 @@ export async function extractEvidence(
 			const { evidence, rejected } = await extractBatch(batch, options);
 			result.rejected.push(...rejected);
 			for (const e of evidence) {
-				const key = `${domainOf(e.url)}\n${e.quote.toLowerCase()}`;
-				if (!seen.has(key)) {
-					seen.add(key);
-					result.evidence.push(e);
-				}
+				addUnique(result.evidence, seen, e);
 			}
 		} catch (error) {
 			const fatal = !(

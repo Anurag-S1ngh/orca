@@ -30,6 +30,11 @@ function tokenize(text: string): { original: string; normal: string }[] {
 		.filter((t) => t.normal.length > 0);
 }
 
+/** Normalized words of a text, as used for matching. */
+export function quoteWords(text: string): string[] {
+	return tokenize(text).map((t) => t.normal);
+}
+
 function countTokens(tokens: readonly string[]): Map<string, number> {
 	const counts = new Map<string, number>();
 	for (const t of tokens) {

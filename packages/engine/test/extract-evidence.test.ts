@@ -119,6 +119,29 @@ describe("extractEvidence", () => {
 		expect(result.evidence).toHaveLength(1);
 	});
 
+	test("keeps only the longer of two overlapping quotes from one page", async () => {
+		const result = await extractEvidence({
+			pages: [pricing],
+			input,
+			candidates: [
+				scriptedCandidate([
+					answer([
+						item({ quote: "démarrent à 49 € par mois et par praticien" }),
+						item({
+							quote:
+								"Nos offres démarrent à 49 € par mois et par praticien, sans engagement.",
+						}),
+					]),
+				]),
+			],
+			budget: new Budget(DEFAULT_BUDGET),
+			log: new MemoryRunLog(),
+		});
+		expect(result.evidence.map((e) => e.quote)).toEqual([
+			"Nos offres démarrent à 49 € par mois et par praticien, sans engagement.",
+		]);
+	});
+
 	test("sends 4 pages per call and records pages of failed batches", async () => {
 		const pages = Array.from({ length: 6 }, (_, i) =>
 			page(`https://site${i}.fr`, pricing.text)
