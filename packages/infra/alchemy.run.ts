@@ -1,5 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
+import * as State from "alchemy/State";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
@@ -44,7 +45,9 @@ export default Alchemy.Stack(
 	"orca",
 	{
 		providers: Cloudflare.providers(),
-		state: Cloudflare.state(),
+		// Local file state (packages/infra/.alchemy, git-ignored): the Cloudflare state
+		// store needs Secrets Store permissions the deploy token doesn't have.
+		state: State.localState(),
 	},
 	Effect.gen(function* () {
 		const serverWorker = yield* server;
