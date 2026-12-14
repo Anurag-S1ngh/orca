@@ -5,11 +5,11 @@ Principle: **the AI extracts, code checks, the human decides.**
 ```mermaid
 flowchart TD
     subgraph Browser["Browser (Next.js, apps/web)"]
-        S1["Start: idea, region, customer<br/>🧠 guess first (hidden)"]
+        S1["Start: idea, region, customer<br/>(optional sign-in: WorkOS AuthKit)"]
         S2["Progress: searches, pages,<br/>quotes kept / rejected, budget"]
         S3["Review: headline, Spend Map,<br/>🧠 vote on each quote"]
         S4["🧠 Decide: go / change target / stop<br/>+ what would change my mind"]
-        S5["Guess vs evidence + Markdown report"]
+        S5["Decision next to the evidence<br/>+ Markdown report"]
         S1 --> S2 --> S3 --> S4 --> S5
     end
 
@@ -66,11 +66,11 @@ flowchart TD
 
 ## Data
 
-| Table           | Holds                                                                         |
-| --------------- | ----------------------------------------------------------------------------- |
-| `runs`          | Input, search plan, budget usage, progress (guess, decision, extracted pages) |
-| `run_results`   | Every search result (URL, title, snippet, page text from the provider)        |
-| `run_pages`     | Pages read, with text or the reason they failed                               |
-| `run_evidence`  | Checked quotes with box, stance, strength, price, founder vote                |
-| `run_events`    | Step-by-step log: model used, tokens, failures, rejected quotes               |
-| `cache_entries` | Search and page cache with expiry                                             |
+| Table           | Holds                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `runs`          | Input, owner (WorkOS user ID, if signed in), search plan, budget usage, progress (decision, extracted pages) |
+| `run_results`   | Every search result (URL, title, snippet, page text from the provider)                                       |
+| `run_pages`     | Pages read, with text or the reason they failed                                                              |
+| `run_evidence`  | Checked quotes with box, stance, strength, price, founder vote                                               |
+| `run_events`    | Step-by-step log: model used, tokens, failures, rejected quotes                                              |
+| `cache_entries` | Search and page cache with expiry                                                                            |

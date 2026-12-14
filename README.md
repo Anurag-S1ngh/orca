@@ -8,19 +8,29 @@ Built for the _AI Agents for Founders Challenge, HETIC 2026_.
 
 - **The AI extracts.** A free, open-weight model plans the searches and pulls candidate quotes out of pages.
 - **Code checks.** A quote is kept only if it really appears on the page. Strength (strong/medium/weak) and the headline are computed by fixed rules, not by the model.
-- **The human decides.** The founder guesses first, reviews every piece of evidence, and writes the decision and "what would change my mind". The agent never decides.
+- **The human decides.** The founder reviews every piece of evidence and writes the decision and "what would change my mind". The agent never decides.
 
 ## How a run works
 
-1. **Start.** Idea, region, optional target customer, and a required guess: _do they already pay?_ The guess stays hidden until the end.
+1. **Start.** Idea, region and an optional target customer. Starting a run needs a free account (WorkOS AuthKit); runs are listed under _My research_. Run pages stay readable by link without signing in.
 2. **Plan.** The model writes 15 searches across five goals: paid tools, paid people, free workarounds, evidence _against_, and market size. Code enforces at least 30% counter-evidence searches and flags missing local-language searches. If no model answers, fixed templates are used and the founder is told.
 3. **Search and read.** Tavily (free plan) returns results with page text; SearXNG and DuckDuckGo are fallbacks. Pages are picked round-robin across searches so every goal gets coverage.
 4. **Extract and verify.** The model proposes quotes in batches of 4 pages. Code keeps a quote only if ≥95% of its words appear in one window of the page _and_ every number matches exactly; the founder sees the page's own wording.
 5. **Review.** Headline ("Mostly yes / Partly / Mostly no / Not enough evidence"), the Spend Map (paid tool, paid person, free workaround, nothing), monthly price range, and warnings such as thin counter-evidence. Each quote can be marked relevant or not; the headline updates live.
 6. **Summary and second look.** The AI writes who already sells to them (with prices), the gaps, and a devil's-advocate case against the headline, from checked quotes only; code removes any sentence without a valid source. _Search harder against this idea_ runs 5 more counter-searches.
-7. **Decide.** Pick the customer group to focus on (groups found in the evidence, with their own for/against counts) and, optionally, do market maths with your own numbers. Then go / change the target / stop, why, and what would change your mind (both required). Then your guess is revealed next to the evidence, and the report can be downloaded as Markdown.
+7. **Decide.** Pick the customer group to focus on (groups found in the evidence, with their own for/against counts) and, optionally, do market maths with your own numbers. Then go / change the target / stop, why, and what would change your mind (both required). The decision is shown next to the evidence, and the report can be downloaded as Markdown.
 
 See [docs/architecture.md](docs/architecture.md), [docs/evaluation.md](docs/evaluation.md) (4/6 exact on ideas with an expected answer) and [docs/submission.md](docs/submission.md) (AI disclosure, time saved, human judgment, responsible AI).
+
+## Optional sign-in (WorkOS AuthKit)
+
+Sign-in is off until the three `WORKOS_*` settings are filled in; Orca then shows a _Log in_ button (new users get an account the first time) and a _My research_ page, and **starting a run requires being signed in** (enforced by the API). Without the keys, anyone can start runs, as before. In the WorkOS dashboard add, for each origin you use (`http://localhost:3002` locally, the Worker URL in production):
+
+- Redirect URI: `<origin>/auth/callback`
+- Initiate login URI: `<origin>/auth/login`
+- Sign-out URI: the app's home page (`http://localhost:3001/` locally, `<worker-url>/` in production)
+
+The session is a sealed (encrypted) httpOnly cookie; the browser never sees tokens. Run pages stay readable by anyone with the link, signed in or not.
 
 ## Run it locally
 
@@ -45,6 +55,8 @@ bun run dev:web                                 # app on http://localhost:3001
 | `OPENROUTER_API_KEY`                  | Gemma 4 31B `:free` fallback                                                 | [OpenRouter](https://openrouter.ai/keys)               |
 | `CORS_ORIGIN`                         | The web app's URL                                                            | `http://localhost:3001`                                |
 | `OPENCODE_GO_API_KEY`                 | _Optional, local development only._ Paid; never bound to the deployed Worker | [OpenCode](https://opencode.ai/console)                |
+| `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`  | _Optional._ Sign-in with WorkOS AuthKit; leave empty to run without accounts | [WorkOS](https://dashboard.workos.com/)                |
+| `WORKOS_COOKIE_PASSWORD`              | _Optional._ Encrypts the session cookie (≥32 characters)                     | `openssl rand -base64 32`                              |
 
 Without any model key, Orca still runs: searches fall back to fixed templates and the UI says so. Without a Tavily key, the keyless DuckDuckGo fallback is used (it gets rate-limited quickly).
 
@@ -59,11 +71,11 @@ Runs plan → search → read and writes the result to `packages/engine/.runs/`.
 ## Project structure
 
 ```
-apps/web         Next.js UI (start page, run page)
-apps/server      Hono on Cloudflare Workers; dev/ has a Bun dev server
+apps/web         Next.js UI (landing + start page, run page, My research)
+apps/server      Hono on Cloudflare Workers (API + /auth sign-in routes); dev/ has a Bun dev server
 packages/engine  Research engine: planner, search router, page reader,
                  evidence extraction, quote verifier, strength rules, headline
-packages/api     oRPC endpoints: start, search, read, extract, counterSearch, synthesize, vote, decide, get
+packages/api     oRPC endpoints: start, search, read, extract, counterSearch, synthesize, vote, decide, get, mine, auth.session
 packages/db      Drizzle schema (Turso / SQLite)
 packages/infra   Cloudflare deployment (Alchemy)
 ```
