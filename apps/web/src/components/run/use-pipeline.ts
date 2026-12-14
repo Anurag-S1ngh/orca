@@ -29,6 +29,26 @@ export function stageOf(status: string): Stage {
 	return STAGE_BY_STATUS[status] ?? "review";
 }
 
+const STEP_RETRIES = 2;
+const RETRY_DELAY_MS = 2000;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Retries a step on transient failures (dropped DB connection, busy model); every step is safe to repeat. */
+async function withRetry<T>(step: () => Promise<T>): Promise<T> {
+	for (let attempt = 0; ; attempt += 1) {
+		try {
+			// biome-ignore lint/performance/noAwaitInLoops: a retry must wait for the previous attempt
+			return await step();
+		} catch (error) {
+			if (attempt >= STEP_RETRIES) {
+				throw error;
+			}
+			await wait(RETRY_DELAY_MS * (attempt + 1));
+		}
+	}
+}
+
 /** Runs one step until the server reports nothing left, then returns. */
 async function drain(
 	step: () => Promise<{ remaining: number }>,
@@ -37,7 +57,7 @@ async function drain(
 	let remaining = 1;
 	while (remaining > 0) {
 		// biome-ignore lint/performance/noAwaitInLoops: each call continues where the previous one stopped
-		({ remaining } = await step());
+		({ remaining } = await withRetry(step));
 		onProgress();
 	}
 }
