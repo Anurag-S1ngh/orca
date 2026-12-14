@@ -19,7 +19,7 @@ Built for the _AI Agents for Founders Challenge, HETIC 2026_.
 5. **Review.** Headline ("Mostly yes / Partly / Mostly no / Not enough evidence"), the Spend Map (paid tool, paid person, free workaround, nothing), monthly price range, and warnings such as thin counter-evidence. Each quote can be marked relevant or not; the headline updates live.
 6. **Decide.** Go / change the target / stop, why, and what would change your mind (both required). Then your guess is revealed next to the evidence, and the report can be downloaded as Markdown.
 
-See [docs/architecture.md](docs/architecture.md) and [docs/submission.md](docs/submission.md) (AI disclosure, time saved, human judgment, responsible AI).
+See [docs/architecture.md](docs/architecture.md), [docs/evaluation.md](docs/evaluation.md) (4/6 exact on ideas with an expected answer) and [docs/submission.md](docs/submission.md) (AI disclosure, time saved, human judgment, responsible AI).
 
 ## Run it locally
 
