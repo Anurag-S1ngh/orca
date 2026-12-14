@@ -18,7 +18,7 @@ Built for the _AI Agents for Founders Challenge, HETIC 2026_.
 4. **Extract and verify.** The model proposes quotes in batches of 4 pages. Code keeps a quote only if ≥95% of its words appear in one window of the page _and_ every number matches exactly; the founder sees the page's own wording.
 5. **Review.** Headline ("Mostly yes / Partly / Mostly no / Not enough evidence"), the Spend Map (paid tool, paid person, free workaround, nothing), monthly price range, and warnings such as thin counter-evidence. Each quote can be marked relevant or not; the headline updates live.
 6. **Summary and second look.** The AI writes who already sells to them (with prices), the gaps, and a devil's-advocate case against the headline, from checked quotes only; code removes any sentence without a valid source. _Search harder against this idea_ runs 5 more counter-searches.
-7. **Decide.** Go / change the target / stop, why, and what would change your mind (both required). Then your guess is revealed next to the evidence, and the report can be downloaded as Markdown.
+7. **Decide.** Pick the customer group to focus on (groups found in the evidence, with their own for/against counts) and, optionally, do market maths with your own numbers. Then go / change the target / stop, why, and what would change your mind (both required). Then your guess is revealed next to the evidence, and the report can be downloaded as Markdown.
 
 See [docs/architecture.md](docs/architecture.md), [docs/evaluation.md](docs/evaluation.md) (4/6 exact on ideas with an expected answer) and [docs/submission.md](docs/submission.md) (AI disclosure, time saved, human judgment, responsible AI).
 
@@ -63,7 +63,7 @@ apps/web         Next.js UI (start page, run page)
 apps/server      Hono on Cloudflare Workers; dev/ has a Bun dev server
 packages/engine  Research engine: planner, search router, page reader,
                  evidence extraction, quote verifier, strength rules, headline
-packages/api     oRPC endpoints: start, search, read, extract, vote, decide, get
+packages/api     oRPC endpoints: start, search, read, extract, counterSearch, synthesize, vote, decide, get
 packages/db      Drizzle schema (Turso / SQLite)
 packages/infra   Cloudflare deployment (Alchemy)
 ```
