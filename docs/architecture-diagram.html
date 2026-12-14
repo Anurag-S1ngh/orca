@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<style>
+		* {
+			box-sizing: border-box;
+			margin: 0;
+		}
+		body {
+			width: 1800px;
+			height: 1200px;
+			padding: 56px 64px;
+			font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+			color: #343433;
+			background: #fbfaf9;
+		}
+		h1 {
+			font-size: 40px;
+			font-weight: 600;
+			letter-spacing: -0.02em;
+		}
+		.sub {
+			margin-top: 8px;
+			font-size: 21px;
+			color: #6b6966;
+		}
+		.legend {
+			display: flex;
+			gap: 22px;
+			margin-top: 18px;
+			font-size: 18px;
+			color: #6b6966;
+		}
+		.legend span {
+			display: inline-flex;
+			gap: 8px;
+			align-items: center;
+		}
+		.dot {
+			display: inline-block;
+			width: 14px;
+			height: 14px;
+			border-radius: 4px;
+		}
+		.grid {
+			display: grid;
+			grid-template-columns: 1fr 70px 1fr 70px 1.25fr 70px 1fr;
+			align-items: start;
+			margin-top: 34px;
+		}
+		.col {
+			padding: 22px;
+			background: #fff;
+			border-radius: 22px;
+			box-shadow:
+				0 1px 2px rgba(52, 52, 51, 0.06),
+				0 24px 50px -30px rgba(52, 52, 51, 0.35);
+		}
+		.col h2 {
+			font-size: 22px;
+			font-weight: 600;
+		}
+		.col .where {
+			margin: 4px 0 16px;
+			font-size: 16px;
+			color: #6b6966;
+		}
+		.box {
+			padding: 12px 14px;
+			margin-top: 10px;
+			font-size: 17px;
+			line-height: 1.35;
+			background: #fbfaf9;
+			border: 1.5px solid #ece8e0;
+			border-radius: 14px;
+		}
+		.box b {
+			font-weight: 600;
+		}
+		.box small {
+			display: block;
+			margin-top: 3px;
+			font-size: 15px;
+			color: #6b6966;
+		}
+		.ai {
+			background: #eef9ff;
+			border-color: #9adbfa;
+		}
+		.code {
+			background: #eefaf4;
+			border-color: #8ed8b8;
+		}
+		.human {
+			background: #fff8e8;
+			border-color: #ffd98e;
+		}
+		.arrow {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+			align-items: center;
+			justify-content: center;
+			height: 100%;
+			padding-top: 260px;
+			font-size: 14px;
+			color: #a9a49b;
+			text-align: center;
+		}
+		.arrow svg {
+			width: 54px;
+			height: 24px;
+		}
+		.db {
+			padding: 12px 14px;
+			margin-top: 18px;
+			font-size: 17px;
+			color: #fff;
+			background: #343433;
+			border-radius: 14px;
+		}
+		.db small {
+			display: block;
+			margin-top: 3px;
+			font-size: 15px;
+			color: #cfcac2;
+		}
+		.chain {
+			margin-top: 6px;
+			font-size: 16px;
+			color: #6b6966;
+		}
+		.foot {
+			position: absolute;
+			right: 64px;
+			bottom: 44px;
+			left: 64px;
+			display: flex;
+			justify-content: space-between;
+			font-size: 17px;
+			color: #6b6966;
+		}
+		</style>
+	</head>
+	<body>
+		<h1>Orca architecture</h1>
+		<div class="sub">
+			The AI extracts, code checks, the human decides. Free models and free
+			tiers only.
+		</div>
+		<div class="legend">
+			<span><i class="dot" style="background: #9adbfa;"></i>AI (Gemma)</span>
+			<span
+				><i class="dot" style="background: #8ed8b8;"></i>Plain code
+				(repeatable)</span
+			>
+			<span
+				><i class="dot" style="background: #ffd98e;"></i>Human checkpoint</span
+			>
+		</div>
+
+		<div class="grid">
+			<div class="col">
+				<h2>Founder</h2>
+				<div class="where">Browser · Next.js</div>
+				<div class="box">
+					<b>Start</b><small>idea, region, customer · sign-in (WorkOS)</small>
+				</div>
+				<div class="box">
+					<b>Live progress</b
+					><small>searches, pages, quotes kept / rejected, €0.00</small>
+				</div>
+				<div class="box human">
+					<b>Review evidence</b
+					><small>mark quotes not relevant → headline updates</small>
+				</div>
+				<div class="box human">
+					<b>Read the case against</b
+					><small>search harder: 5 more counter-searches</small>
+				</div>
+				<div class="box human">
+					<b>Decide</b
+					><small>go / change target / stop + what would change my mind</small>
+				</div>
+				<div class="box">
+					<b>Report</b><small>decision next to the evidence · Markdown</small>
+				</div>
+			</div>
+
+			<div class="arrow">
+				<svg aria-label="flows to" role="img" viewBox="0 0 54 24">
+					<path
+						d="M2 12h46M40 4l8 8-8 8"
+						fill="none"
+						stroke="#A9A49B"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="2.5"
+					/>
+				</svg
+				>one short call<br>per step
+			</div>
+
+			<div class="col">
+				<h2>API</h2>
+				<div class="where">Hono + oRPC · Cloudflare Workers</div>
+				<div class="box">
+					<b>start</b> → <b>search</b> → <b>read</b> → <b>extract</b> →
+					<b>synthesize</b><small
+						>each step short and resumable; a reload picks up where it left
+						off</small
+					>
+				</div>
+				<div class="box">
+					<b>counterSearch</b><small>own budget, evidence against only</small>
+				</div>
+				<div class="box">
+					<b>vote</b> · <b>decide</b> · <b>get</b
+					><small>decision is written only by the founder</small>
+				</div>
+				<div class="box">
+					<b>Budget per run</b
+					><small
+						>15 searches · 40 pages · 40 AI calls · failed searches
+						refunded</small
+					>
+				</div>
+				<div class="db">
+					<b>Turso (SQLite)</b
+					><small
+						>runs, pages, evidence, votes, event log, cache · saved after every
+						step</small
+					>
+				</div>
+			</div>
+
+			<div class="arrow">
+				<svg aria-label="flows to" role="img" viewBox="0 0 54 24">
+					<path
+						d="M2 12h46M40 4l8 8-8 8"
+						fill="none"
+						stroke="#A9A49B"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="2.5"
+					/>
+				</svg>
+			</div>
+
+			<div class="col">
+				<h2>Research engine</h2>
+				<div class="where">packages/engine · TypeScript</div>
+				<div class="box ai">
+					<b>Planner</b
+					><small
+						>15 searches over 5 goals · ≥30% look for evidence against (enforced
+						in code) · template fallback</small
+					>
+				</div>
+				<div class="box code">
+					<b>Search router + page reader</b
+					><small
+						>Tavily → SearXNG → DuckDuckGo · cache · circuit breaker</small
+					>
+				</div>
+				<div class="box ai">
+					<b>Extractor</b
+					><small
+						>proposes quotes · 4 pages per call · 3 calls in parallel</small
+					>
+				</div>
+				<div class="box code">
+					<b>Quote verifier</b
+					><small
+						>kept only if ≥95% of words are on the page and every number
+						matches</small
+					>
+				</div>
+				<div class="box code">
+					<b>Strength + headline rules</b
+					><small
+						>strong 3 / medium 2 / weak 1 · Spend Map · "Not enough
+						evidence"</small
+					>
+				</div>
+				<div class="box ai">
+					<b>Summary + devil's advocate</b
+					><small
+						>from checked quotes only · uncited sentences removed by code</small
+					>
+				</div>
+			</div>
+
+			<div class="arrow">
+				<svg aria-label="flows to" role="img" viewBox="0 0 54 24">
+					<path
+						d="M2 12h46M40 4l8 8-8 8"
+						fill="none"
+						stroke="#A9A49B"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="2.5"
+					/>
+				</svg>
+			</div>
+
+			<div class="col">
+				<h2>Free models</h2>
+				<div class="where">model router, in order</div>
+				<div class="box ai">
+					<b>Gemma 4 31B</b><small>Google AI Studio · free tier</small>
+				</div>
+				<div class="box ai">
+					<b>Gemma 4 26B</b><small>Google AI Studio · free tier</small>
+				</div>
+				<div class="box ai">
+					<b>Gemma 4 31B :free</b><small>OpenRouter · free</small>
+				</div>
+				<div class="box code">
+					<b>Fixed templates</b
+					><small>if no model answers · founder is told</small>
+				</div>
+				<div class="chain" style="margin-top: 18px;">
+					Search: Tavily free plan (~15 credits per run)
+				</div>
+			</div>
+		</div>
+
+		<div class="foot">
+			<span>github.com/Anurag-S1ngh/orca</span
+			><span>orca.anuragsingh2313.workers.dev</span>
+		</div>
+	</body>
+</html>

@@ -4,6 +4,10 @@
 
 Built for the _AI Agents for Founders Challenge, HETIC 2026_.
 
+**Demo video (1:40):** https://youtu.be/GlniVmbiZq0  
+**Try a finished run without signing in:** https://orca.anuragsingh2313.workers.dev/run?id=2b0562b3-2497-4202-bfd2-6a9cc4d00577  
+**Architecture:** [docs/architecture.md](docs/architecture.md)
+
 **Live:** https://orca.anuragsingh2313.workers.dev (free models only; a free account is needed to start a run). Deploy your own with `bun run deploy` after `cd packages/infra && bunx alchemy profile edit --add Cloudflare`.
 
 - **The AI extracts.** A free, open-weight model plans the searches and pulls candidate quotes out of pages.

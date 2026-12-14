@@ -2,6 +2,10 @@
 
 Principle: **the AI extracts, code checks, the human decides.**
 
+![Orca architecture](architecture.png)
+
+_Overview image (source: `architecture-diagram.html`). The detailed data flow follows._
+
 ```mermaid
 flowchart TD
     subgraph Browser["Browser (Next.js, apps/web)"]
