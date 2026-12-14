@@ -26,7 +26,7 @@ Sections required by the AI Agents for Founders Challenge (HETIC 2026). Numbers 
 | Tool                                                    | Role                                                                                         | Plan                                                                                                                               |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | DeepSeek V4.1 Flash via OpenCode Go                     | Faster model for local development and testing (`OPENCODE_GO_API_KEY`)                       | Paid subscription. The key is not bound to the deployed Worker (`packages/infra/alchemy.run.ts`), so it cannot be used at runtime. |
-| Claude (Anthropic), used through OpenCode / Claude Code | AI-assisted building: code, tests and documentation were written with an AI coding assistant | _Team to fill in the plan used_                                                                                                    |
+| Claude (Anthropic), used through OpenCode / Claude Code | AI-assisted building: code, tests and documentation were written with an AI coding assistant | Claude Pro (paid subscription; used only for building, never at runtime)                                                           |
 
 ## Time-Saved Report
 
