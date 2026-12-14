@@ -12,6 +12,8 @@ const optionalString = (name: string, fallback = "") =>
 	Config.String(name).pipe(Config.withDefault(fallback));
 
 export const server = Cloudflare.Worker("server", {
+	// Fixed name for a short public URL: https://orca.<account-subdomain>.workers.dev
+	name: "orca",
 	main: "../../apps/server/src/index.ts",
 	compatibility: {
 		flags: ["nodejs_compat"],
