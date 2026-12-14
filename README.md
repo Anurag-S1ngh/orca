@@ -4,6 +4,8 @@
 
 Built for the _AI Agents for Founders Challenge, HETIC 2026_.
 
+**Live:** https://orca-server-live-adityasingh-sfolwojrpvs74fln.anuragsingh2313.workers.dev (free models only; no sign-up). Deploy your own with `bun run deploy` after `cd packages/infra && bunx alchemy profile edit --add Cloudflare`.
+
 - **The AI extracts.** A free, open-weight model plans the searches and pulls candidate quotes out of pages.
 - **Code checks.** A quote is kept only if it really appears on the page. Strength (strong/medium/weak) and the headline are computed by fixed rules, not by the model.
 - **The human decides.** The founder guesses first, reviews every piece of evidence, and writes the decision and "what would change my mind". The agent never decides.
