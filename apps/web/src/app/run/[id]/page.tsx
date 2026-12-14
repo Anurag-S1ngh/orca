@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@orca/ui/components/button";
 import { use } from "react";
 import { DecisionPanel } from "@/components/run/decision-panel";
 import { EvidenceList } from "@/components/run/evidence-list";
@@ -13,7 +14,8 @@ export default function RunPage({
 	params: Promise<{ id: string }>;
 }) {
 	const { id } = use(params);
-	const { run, running, error, retry, setRun } = usePipeline(id);
+	const { run, running, error, retry, retryFailedPages, setRun } =
+		usePipeline(id);
 
 	if (run.isError) {
 		return (
@@ -32,6 +34,7 @@ export default function RunPage({
 	}
 	const stage = stageOf(state.status);
 	const researching = stage !== "review" && stage !== "decided";
+	const failedPages = state.progress.failedExtractUrls.length;
 
 	return (
 		<main className="mx-auto grid w-full max-w-3xl gap-6 px-5 py-10">
@@ -65,6 +68,25 @@ export default function RunPage({
 					{w}
 				</p>
 			))}
+			{!researching && failedPages > 0 ? (
+				<div
+					className="flex flex-wrap items-center gap-3 rounded-md border border-dashed p-3 text-sm"
+					role="note"
+				>
+					<span>
+						{failedPages} pages could not be analysed because the free AI models
+						were busy. The headline uses the rest.
+					</span>
+					<Button
+						disabled={running}
+						onClick={retryFailedPages}
+						size="sm"
+						variant="outline"
+					>
+						{running ? "Analysing…" : "Try these pages again"}
+					</Button>
+				</div>
+			) : null}
 			{researching ? null : (
 				<>
 					<HeadlinePanel headline={state.headline} />

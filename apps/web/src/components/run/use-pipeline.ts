@@ -84,11 +84,26 @@ export function usePipeline(runId: string) {
 		[queryClient, options.queryKey]
 	);
 
-	const drive = useCallback(
-		async (fromStatus: string) => {
+	/** Runs work with the shared running/error state. */
+	const track = useCallback(
+		async (work: () => Promise<void>) => {
 			setRunning(true);
 			setError(undefined);
 			try {
+				await work();
+			} catch (e) {
+				setError(e instanceof Error ? e.message : String(e));
+			} finally {
+				setRunning(false);
+				refresh();
+			}
+		},
+		[refresh]
+	);
+
+	const drive = useCallback(
+		(fromStatus: string) =>
+			track(async () => {
 				const stage = stageOf(fromStatus);
 				if (stage === "searching") {
 					await drain(() => client.research.search({ runId }), refresh);
@@ -102,14 +117,22 @@ export function usePipeline(runId: string) {
 				if (stage !== "review" && stage !== "decided") {
 					await drain(() => client.research.extract({ runId }), refresh);
 				}
-			} catch (e) {
-				setError(e instanceof Error ? e.message : String(e));
-			} finally {
-				setRunning(false);
-				refresh();
-			}
-		},
-		[runId, refresh]
+			}),
+		[runId, refresh, track]
+	);
+
+	/** Re-queues pages whose extraction failed on busy free models, then extracts them. */
+	const retryFailedPages = useCallback(
+		() =>
+			track(async () => {
+				let retryFailed = true;
+				await drain(() => {
+					const call = client.research.extract({ runId, retryFailed });
+					retryFailed = false;
+					return call;
+				}, refresh);
+			}),
+		[runId, refresh, track]
 	);
 
 	const status = run.data?.status;
@@ -134,5 +157,5 @@ export function usePipeline(runId: string) {
 		[queryClient, options.queryKey]
 	);
 
-	return { run, running, error, retry, setRun };
+	return { run, running, error, retry, retryFailedPages, setRun };
 }
