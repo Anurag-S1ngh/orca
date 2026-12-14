@@ -57,7 +57,8 @@ coverage
 # Private planning notes
 plan.md
 
-# Demo video production files (script, narration, fact-check) - never commit
+# Demo video production files (script, narration, recordings, renders) - never commit
+demo/
 docs/demo/
 
 # Misc
