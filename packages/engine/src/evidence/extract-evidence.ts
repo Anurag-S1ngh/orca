@@ -49,7 +49,7 @@ You do not judge the idea. You only copy evidence that a founder can check.
 For each useful statement on the pages, return one item:
 - quote: copy one or two sentences EXACTLY as written on the page, in the page's language. Never translate, shorten inside, or paraphrase.
 - spendBox: paid_tool (they buy software or a service), paid_person (they pay staff, freelancers or agencies), free_workaround (paper, spreadsheets, free tools, improvising), nothing (they live with the problem or refuse to pay).
-- stance: "for" if it supports "these customers already pay to solve this", "against" if it suggests they do not or will not pay.
+- stance: "for" only if it shows that THESE customers actually pay (they bought, subscribe, hire, or complain about what they pay). "against" if they use free options, find the free version enough, cancel, or refuse to pay. A product merely offering a paid plan is weak evidence: label it "for" with aboutTargetCustomer false unless the page shows the target customer paying.
 - sourceType: what kind of page it is.
 - aboutTargetCustomer: true only if the quote is about the founder's target customer, not a different market.
 - price: only if the quote states a price.
