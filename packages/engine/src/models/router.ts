@@ -18,7 +18,8 @@ export interface ModelConfig {
  * never passes this key; only the CLI and eval scripts use it.
  */
 export const DEV_MODEL = "deepseek-v4.1-flash";
-const DEV_SESSION = `orca-dev-${crypto.randomUUID()}`;
+// Created on first use: Workers forbid random values at global scope.
+let devSession: string | undefined;
 
 /** Open-weight Gemma 4, free tier only (Equal Access AI Policy). */
 export const GEMMA = {
@@ -41,6 +42,7 @@ export interface ModelCandidate {
 export function buildCandidates(config: ModelConfig): ModelCandidate[] {
 	const candidates: ModelCandidate[] = [];
 	if (config.devOpencodeGoApiKey) {
+		devSession ??= `orca-dev-${crypto.randomUUID()}`;
 		const go = createOpenAICompatible({
 			name: "opencode-go",
 			baseURL: "https://opencode.ai/inference/go/v1",
@@ -51,7 +53,7 @@ export function buildCandidates(config: ModelConfig): ModelCandidate[] {
 			// Go asks clients to identify themselves and send a stable session id.
 			headers: {
 				"User-Agent": "orca-dev/0.1",
-				"x-opencode-session": DEV_SESSION,
+				"x-opencode-session": devSession,
 			},
 		});
 		candidates.push({
