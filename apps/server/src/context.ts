@@ -16,6 +16,10 @@ function engineEnv(): EngineEnv {
 		TAVILY_API_KEY: ENV.TAVILY_API_KEY,
 		SEARXNG_URL: ENV.SEARXNG_URL,
 		ENABLE_DUCKDUCKGO: ENV.ENABLE_DUCKDUCKGO,
+		// Local dev only (paid DeepSeek on OpenCode Go). The deployed Worker never has
+		// this key: alchemy.run.ts does not bind it, so production stays on free models.
+		OPENCODE_GO_API_KEY: (ENV as { OPENCODE_GO_API_KEY?: string })
+			.OPENCODE_GO_API_KEY,
 	};
 }
 
