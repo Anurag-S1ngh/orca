@@ -19,6 +19,7 @@ import {
 	extractEvidence,
 	mergeResults,
 	modelConfigFromEnv,
+	planCounterQueries,
 	planQueries,
 	queryPlanSchema,
 	readPages,
@@ -77,6 +78,27 @@ function toVotedEvidence(row: typeof runEvidence.$inferSelect) {
 		}),
 		founderVote: voteSchema.parse(row.founderVote),
 	};
+}
+
+function saveResults(db: Database, runId: string, results: SearchResult[]) {
+	return insertChunked(results, (chunk) =>
+		db
+			.insert(runResults)
+			.values(
+				chunk.map((r) => ({
+					runId,
+					queryId: r.queryId,
+					url: r.url,
+					title: r.title,
+					snippet: r.snippet,
+					provider: r.provider,
+					rank: r.rank,
+					rawContent: r.rawContent?.slice(0, MAX_STORED_RAW_CHARS) ?? null,
+					publishedDate: r.publishedDate ?? null,
+				}))
+			)
+			.onConflictDoNothing()
+	);
 }
 
 const runIdInput = z.object({ runId: z.string().uuid() });
@@ -178,24 +200,7 @@ export const researchRouter = {
 			});
 			const { results, outcomes } = await router.runQueries(batch);
 
-			await insertChunked(results, (chunk) =>
-				db
-					.insert(runResults)
-					.values(
-						chunk.map((r: SearchResult) => ({
-							runId: input.runId,
-							queryId: r.queryId,
-							url: r.url,
-							title: r.title,
-							snippet: r.snippet,
-							provider: r.provider,
-							rank: r.rank,
-							rawContent: r.rawContent?.slice(0, MAX_STORED_RAW_CHARS) ?? null,
-							publishedDate: r.publishedDate ?? null,
-						}))
-					)
-					.onConflictDoNothing()
-			);
+			await saveResults(db, input.runId, results);
 
 			const searchedQueryIds = [...done, ...batch.map((q) => q.id)];
 			const remaining = run.plan.queries.length - searchedQueryIds.length;
@@ -234,16 +239,23 @@ export const researchRouter = {
 				.select({ url: runPages.url })
 				.from(runPages)
 				.where(eq(runPages.runId, input.runId));
+			// Counter-searches only run after the main pages are read, so once they
+			// exist, reading means reading their pages (also after a reload).
+			const counter = run.plan.queries.some((q) => q.counter);
+			const resource = counter ? "counterPages" : "pages";
+			const queryOrder = run.plan.queries
+				.filter((q) => Boolean(q.counter) === counter)
+				.map((q) => q.id);
+			const inScope = new Set(queryOrder);
 			const merged = mergeResults(
 				resultRows.map((r) => ({
 					...r,
 					rawContent: r.rawContent ?? undefined,
 					publishedDate: r.publishedDate ?? undefined,
 				}))
-			);
-			const queryOrder = run.plan.queries.map((q) => q.id);
+			).filter((m) => m.queryIds.some((id) => inScope.has(id)));
 			const exclude = new Set(attempted.map((a) => a.url));
-			const budgetLeft = budget.remaining("pages");
+			const budgetLeft = budget.remaining(resource);
 			const targets = selectPages(
 				merged,
 				queryOrder,
@@ -256,6 +268,7 @@ export const researchRouter = {
 				budget,
 				cache: new DbCache(db),
 				log,
+				resource,
 			});
 			const queryIdsByUrl = new Map(targets.map((t) => [t.url, t.queryIds]));
 			const rows = [
@@ -291,7 +304,7 @@ export const researchRouter = {
 			const unread = merged.filter(
 				(m) => !(exclude.has(m.url) || queryIdsByUrl.has(m.url))
 			).length;
-			const remaining = Math.min(unread, budget.remaining("pages"));
+			const remaining = Math.min(unread, budget.remaining(resource));
 			await db
 				.update(runs)
 				.set({
@@ -315,6 +328,62 @@ export const researchRouter = {
 				remaining,
 				usage: budget.snapshot(),
 			};
+		}),
+
+	/**
+	 * Checkpoint: "Search harder against this idea". Plans and runs up to 5
+	 * extra counter-searches; then read and extract as usual.
+	 */
+	counterSearch: publicProcedure
+		.input(runIdInput)
+		.handler(async ({ input, context }) => {
+			const { db, engineEnv } = context;
+			const run = await loadRun(db, input.runId);
+			if (run.plan.queries.some((q) => q.counter)) {
+				throw new ORPCError("CONFLICT", {
+					message: "This run already searched harder against the idea",
+				});
+			}
+			const budget = new Budget(DEFAULT_BUDGET, run.usage);
+			const log = new DbRunLog();
+			const added = await planCounterQueries({
+				input: run.input,
+				existing: run.plan.queries,
+				candidates: buildCandidates(modelConfigFromEnv(engineEnv)),
+				budget,
+				log,
+			});
+			const router = new SearchRouter({
+				providers: searchProvidersFromEnv(engineEnv),
+				cache: new DbCache(db),
+				budget,
+				log,
+				region: run.input.region,
+			});
+			const { results, outcomes } = await router.runQueries(
+				added,
+				"counterSearches"
+			);
+			await saveResults(db, input.runId, results);
+
+			await db
+				.update(runs)
+				.set({
+					status: "reading",
+					plan: { ...run.plan, queries: [...run.plan.queries, ...added] },
+					usage: budget.snapshot(),
+					progress: {
+						...run.progress,
+						searchedQueryIds: [
+							...run.progress.searchedQueryIds,
+							...added.map((q) => q.id),
+						],
+					},
+					updatedAt: new Date(),
+				})
+				.where(eq(runs.id, input.runId));
+			await log.flush(db, input.runId);
+			return { added, outcomes, usage: budget.snapshot() };
 		}),
 
 	/** Step 4: extract checked evidence from the next batch of pages. Call until `remaining` is 0. */
