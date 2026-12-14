@@ -27,6 +27,8 @@ import {
 	SearchRouter,
 	searchProvidersFromEnv,
 	selectPages,
+	synthesisSchema,
+	synthesize,
 } from "@orca/engine";
 import { ORPCError } from "@orpc/server";
 import { and, asc, desc, eq } from "drizzle-orm";
@@ -71,6 +73,8 @@ const progressSchema = z.object({
 	rejectedQuotes: z.number().int().default(0),
 	/** Checkpoint 1: the founder's guess, made before any result is shown. */
 	guess: guessSchema.optional(),
+	/** Competitors, gaps and devil's advocate; every sentence cites a quote. */
+	synthesis: synthesisSchema.optional(),
 	/** Final checkpoint: the founder's decision. The agent never fills this in. */
 	decision: decisionSchema.optional(),
 });
@@ -490,6 +494,45 @@ export const researchRouter = {
 				remaining,
 				usage: budget.snapshot(),
 			};
+		}),
+
+	/** Competitors, gaps and the case against the headline, from checked quotes the founder kept. */
+	synthesize: publicProcedure
+		.input(runIdInput)
+		.handler(async ({ input, context }) => {
+			const { db, engineEnv } = context;
+			const run = await loadRun(db, input.runId);
+			const rows = await db
+				.select()
+				.from(runEvidence)
+				.where(eq(runEvidence.runId, input.runId));
+			const evidence = rows.map(toVotedEvidence);
+			const kept = evidence.filter((e) => e.founderVote !== "not_relevant");
+			if (kept.length === 0) {
+				throw new ORPCError("CONFLICT", {
+					message: "No evidence to summarise yet",
+				});
+			}
+			const budget = new Budget(DEFAULT_BUDGET, run.usage);
+			const log = new DbRunLog();
+			const synthesis = await synthesize({
+				evidence: kept,
+				input: run.input,
+				verdict: computeHeadline(evidence).verdict,
+				candidates: buildCandidates(modelConfigFromEnv(engineEnv)),
+				budget,
+				log,
+			});
+			await db
+				.update(runs)
+				.set({
+					progress: { ...run.progress, synthesis },
+					usage: budget.snapshot(),
+					updatedAt: new Date(),
+				})
+				.where(eq(runs.id, input.runId));
+			await log.flush(db, input.runId);
+			return { synthesis, usage: budget.snapshot() };
 		}),
 
 	/** Checkpoint: the founder marks a piece of evidence relevant or not; the headline is recomputed. */
