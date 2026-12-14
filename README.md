@@ -1,142 +1,80 @@
-# orca
+# Orca: market research with receipts
 
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines Next.js, Hono, ORPC, and more.
+**Before you build, find out if people already pay for it.** You type a product idea and a region. Orca searches the web for evidence that these customers already spend money on the problem, and for evidence that they don't. Every claim links to the page it came from, every quote is checked against that page by code, and **you** make the call.
 
-## Features
+Built for the _AI Agents for Founders Challenge, HETIC 2026_.
 
-- **TypeScript** - For type safety and improved developer experience
-- **Next.js** - Full-stack React framework
-- **TailwindCSS** - Utility-first CSS for rapid UI development
-- **Shared UI package** - shadcn/ui primitives live in `packages/ui`
-- **Hono** - Lightweight, performant server framework
-- **oRPC** - End-to-end type-safe APIs with OpenAPI integration
-- **workers** - Runtime environment
-- **Drizzle** - TypeScript-first ORM
-- **SQLite/Turso** - Database engine
-- **Turborepo** - Optimized monorepo build system
-- **Biome** - Linting and formatting
-- **Husky** - Git hooks for code quality
+- **The AI extracts.** A free, open-weight model plans the searches and pulls candidate quotes out of pages.
+- **Code checks.** A quote is kept only if it really appears on the page. Strength (strong/medium/weak) and the headline are computed by fixed rules, not by the model.
+- **The human decides.** The founder guesses first, reviews every piece of evidence, and writes the decision and "what would change my mind". The agent never decides.
 
-## Getting Started
+## How a run works
 
-First, install the dependencies:
+1. **Start.** Idea, region, optional target customer, and a required guess: _do they already pay?_ The guess stays hidden until the end.
+2. **Plan.** The model writes 15 searches across five goals: paid tools, paid people, free workarounds, evidence _against_, and market size. Code enforces at least 30% counter-evidence searches and flags missing local-language searches. If no model answers, fixed templates are used and the founder is told.
+3. **Search and read.** Tavily (free plan) returns results with page text; SearXNG and DuckDuckGo are fallbacks. Pages are picked round-robin across searches so every goal gets coverage.
+4. **Extract and verify.** The model proposes quotes in batches of 4 pages. Code keeps a quote only if ≥95% of its words appear in one window of the page _and_ every number matches exactly; the founder sees the page's own wording.
+5. **Review.** Headline ("Mostly yes / Partly / Mostly no / Not enough evidence"), the Spend Map (paid tool, paid person, free workaround, nothing), monthly price range, and warnings such as thin counter-evidence. Each quote can be marked relevant or not; the headline updates live.
+6. **Decide.** Go / change the target / stop, why, and what would change your mind (both required). Then your guess is revealed next to the evidence, and the report can be downloaded as Markdown.
+
+See [docs/architecture.md](docs/architecture.md) and [docs/submission.md](docs/submission.md) (AI disclosure, time saved, human judgment, responsible AI).
+
+## Run it locally
+
+Requirements: [Bun](https://bun.sh) 1.4+.
 
 ```bash
 bun install
-```
-## Database Setup
-
-This project uses SQLite with Drizzle ORM.
-
-1. Start the local SQLite database (optional):
-```bash
-bun run db:local
+cp apps/server/.env.schema apps/server/.env    # then fill in the keys below
+echo NEXT_PUBLIC_SERVER_URL=http://localhost:3002 > apps/web/.env
+bun run db:push                                 # create the tables in your Turso database
+bun run dev:server                              # API on http://localhost:3002
+bun run dev:web                                 # app on http://localhost:3001
 ```
 
-2. Update your `.env` file in the `apps/server` directory with the appropriate connection details if needed.
+### Keys (all free)
 
-3. Apply the schema to your database:
-```bash
-bun run db:push
-```
+| Variable (`apps/server/.env`)         | What for                                                                     | Where                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `DATABASE_URL`, `DATABASE_AUTH_TOKEN` | Runs, cache, evidence                                                        | [Turso](https://turso.tech) free plan                  |
+| `TAVILY_API_KEY`                      | Web search (1,000 credits/month free; a run uses ~15)                        | [Tavily](https://app.tavily.com)                       |
+| `GOOGLE_API_KEY`                      | Gemma 4 31B and 26B (free tier)                                              | [Google AI Studio](https://aistudio.google.com/apikey) |
+| `OPENROUTER_API_KEY`                  | Gemma 4 31B `:free` fallback                                                 | [OpenRouter](https://openrouter.ai/keys)               |
+| `CORS_ORIGIN`                         | The web app's URL                                                            | `http://localhost:3001`                                |
+| `OPENCODE_GO_API_KEY`                 | _Optional, local development only._ Paid; never bound to the deployed Worker | [OpenCode](https://opencode.ai/console)                |
 
-Then, run the development server:
+Without any model key, Orca still runs: searches fall back to fixed templates and the UI says so. Without a Tavily key, the keyless DuckDuckGo fallback is used (it gets rate-limited quickly).
 
-```bash
-bun run dev
-```
-
-Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
-The API is running at [http://localhost:3000](http://localhost:3000).
-
-## UI Customization
-
-React web apps in this stack share shadcn/ui primitives through `packages/ui`.
-
-- Change design tokens and global styles in `packages/ui/src/styles/globals.css`
-- Update shared primitives in `packages/ui/src/components/*`
-- Adjust shadcn aliases or style config in `packages/ui/components.json` and `apps/web/components.json`
-
-### Add more shared components
-
-Run this from the project root to add more primitives to the shared UI package:
+### Command line
 
 ```bash
-npx shadcn@latest add accordion dialog popover sheet table -c packages/ui
+bun run phase1 -- --idea "Scheduling tool for physiotherapy clinics" --region France
 ```
 
-Import shared components like this:
+Runs plan → search → read and writes the result to `packages/engine/.runs/`.
 
-```tsx
-import { Button } from "@orca/ui/components/button";
+## Project structure
+
+```
+apps/web         Next.js UI (start page, run page)
+apps/server      Hono on Cloudflare Workers; dev/ has a Bun dev server
+packages/engine  Research engine: planner, search router, page reader,
+                 evidence extraction, quote verifier, strength rules, headline
+packages/api     oRPC endpoints: start, search, read, extract, vote, decide, get
+packages/db      Drizzle schema (Turso / SQLite)
+packages/infra   Cloudflare deployment (Alchemy)
 ```
 
-### Add app-specific blocks
-
-If you want to add app-specific blocks instead of shared primitives, run the shadcn CLI from `apps/web`.
-
-## Environment Configuration
-
-Each app owns its environment schema in `.env.schema`. Varlock generates `src/env.ts` during installation; run `bun run env:generate` after changing a schema. Commit schemas, and keep secrets in ignored env files or your deployment platform.
-
-Import the generated `ENV` accessor in application code. Shared database and auth packages receive configuration or initialized clients from the application. See [Varlock's monorepo guide](https://varlock.dev/guides/monorepos/).
-
-For Cloudflare, Alchemy loads and validates deployment inputs with `varlock/auto-load` in its Node/Bun deployment process. Worker code reads native bindings; web clients use the framework's public env API through `src/env.public.ts` where needed. Alchemy supplies resource URLs and managed database credentials. In-Worker Varlock protections are deferred until an official Alchemy integration is available; see [the non-Wrangler deployment guidance](https://varlock.dev/integrations/cloudflare/#non-wrangler-deploy-tools-alchemy-sst-pulumi).
-
-Bun's automatic env loading is disabled in `bunfig.toml`; the framework integration or server bootstrap loads Varlock. Node deployments must include Varlock and its dependencies alongside the app schema.
-
-Run standalone Node/Bun tools that use Varlock from the owning app directory so they load that app's schema and env files. `env:generate` only generates TypeScript files; it does not initialize environment values in a subsequent command.
-
-## Deployment
-
-### Alchemy
-
-- Target: server on Cloudflare
-- Configure provider accounts: `cd packages/infra && bunx alchemy profile edit`
-- Dev: bun run dev
-- Deploy: bun run deploy
-- Destroy: bun run destroy
-
-`alchemy profile edit` stores the selected Axiom, Cloudflare, Neon, PlanetScale, and/or Prisma provider profiles under `~/.alchemy`; no provider-specific setup command is required by this scaffold.
-
-Deploys are staged and default to a personal `dev_<username>` stage. For production, run the deploy with an explicit stage from `packages/infra`:
+## Quality
 
 ```bash
-cd packages/infra && bunx alchemy deploy --stage production
+bun run test          # engine unit tests (no keys needed: fake providers and mock models)
+bun run check-types
+bunx ultracite check
 ```
 
-### Production origins
+## Limits
 
-- Required after the first deploy: set `CORS_ORIGIN` in `apps/server/.env` to the exact deployed web origin, such as `https://app.example.com`, then deploy the server again.
-
-## Git Hooks and Formatting
-
-- Initialize hooks: `bun run prepare`
-- Run checks: `bun run check`
-
-## Project Structure
-
-```
-orca/
-├── apps/
-│   ├── web/         # Frontend application (Next.js)
-│   └── server/      # Backend API (Hono, ORPC)
-├── packages/
-│   ├── ui/          # Shared shadcn/ui components and styles
-│   ├── api/         # API layer / business logic
-│   └── db/          # Database schema & queries
-```
-
-## Available Scripts
-
-- `bun run dev`: Start all applications in development mode
-- `bun run build`: Build all applications
-- `bun run dev:web`: Start only the web application
-- `bun run dev:server`: Start only the server
-- `bun run check-types`: Check TypeScript types across all apps
-- `bun run db:push`: Push schema changes to database
-- `bun run db:generate`: Generate database client/types
-- `bun run db:migrate`: Run database migrations
-- `bun run db:studio`: Open database studio UI
-- `bun run db:local`: Start the local SQLite database
-- `bun run check`: Run Biome formatting and linting
+- Free models are often busy. A run takes about 2 minutes when they answer quickly, and much longer when they don't. Pages that fail are listed with a "try again" button.
+- Web evidence over-represents English-language, well-indexed, online businesses. Offline markets and niche industries can look like "no one pays" when the truth is "no one writes about it".
+- The headline is a rule-based summary of what was found, not a market forecast. "Not enough evidence" is a valid answer.
