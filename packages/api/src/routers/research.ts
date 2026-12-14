@@ -475,6 +475,7 @@ export const researchRouter = {
 			.from(runEvidence)
 			.where(eq(runEvidence.runId, input.runId))
 			.orderBy(asc(runEvidence.url));
+		const votedEvidence = evidence.map(toVotedEvidence);
 		const events = await db
 			.select()
 			.from(runEvents)
@@ -491,8 +492,8 @@ export const researchRouter = {
 			usage: run.usage,
 			limits: DEFAULT_BUDGET,
 			pages: pageRows,
-			evidence,
-			headline: computeHeadline(evidence.map(toVotedEvidence)),
+			evidence: votedEvidence,
+			headline: computeHeadline(votedEvidence),
 			events: events.reverse(),
 			createdAt: run.row.createdAt,
 		};
