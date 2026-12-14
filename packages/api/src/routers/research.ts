@@ -49,6 +49,17 @@ const decisionSchema = z.object({
 	choice: z.enum(["go", "change_target", "stop"]),
 	reason: z.string().trim().min(10).max(2000),
 	changeMyMind: z.string().trim().min(10).max(2000),
+	/** The customer group the founder chooses to focus on. */
+	target: z.string().trim().max(200).optional(),
+	/** The founder's own market maths: customers x share x monthly price x 12. */
+	marketMaths: z
+		.object({
+			customers: z.number().int().positive(),
+			sharePercent: z.number().positive().max(100),
+			monthlyPrice: z.number().positive(),
+			currency: z.string().trim().min(1).max(10),
+		})
+		.optional(),
 	decidedAt: z.string(),
 });
 
