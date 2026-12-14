@@ -1,6 +1,6 @@
 # Submission sections
 
-Sections required by the AI Agents for Founders Challenge (HETIC 2026). Numbers marked _measured_ come from logged runs (`run_events` table and the run's budget usage). Numbers marked _to measure_ must be filled in by the team before submitting.
+Sections required by the AI Agents for Founders Challenge (HETIC 2026). Numbers marked _measured_ come from logged runs (`run_events` table and the run's budget usage). The manual research time in the Time-Saved Report is a team estimate and is labelled as such.
 
 ## AI Disclosure Statement
 
