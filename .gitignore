@@ -57,6 +57,9 @@ coverage
 # Private planning notes
 plan.md
 
+# Demo video production files (script, narration, fact-check) - never commit
+docs/demo/
+
 # Misc
 *.tgz
 .cache
