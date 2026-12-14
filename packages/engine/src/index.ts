@@ -4,6 +4,7 @@ export * from "./config";
 export * from "./evidence/extract-evidence";
 export * from "./evidence/headline";
 export * from "./evidence/strength";
+export * from "./evidence/synthesize";
 export * from "./evidence/types";
 export * from "./evidence/verify-quote";
 export * from "./models/router";
