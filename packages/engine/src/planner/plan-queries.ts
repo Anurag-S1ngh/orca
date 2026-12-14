@@ -266,7 +266,8 @@ export async function planQueries(
 			prompt: buildPrompt(input, allocation, guessedLanguage),
 			budget,
 			log,
-			maxOutputTokens: 3000,
+			// Reasoning models spend most output tokens thinking before the JSON.
+			maxOutputTokens: 8000,
 		});
 		const marketLanguage = (result.object.marketLanguage || guessedLanguage)
 			.toLowerCase()

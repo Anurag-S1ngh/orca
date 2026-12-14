@@ -153,7 +153,8 @@ async function extractBatch(
 		prompt: buildPrompt(options.input, pages),
 		budget: options.budget,
 		log: options.log,
-		maxOutputTokens: 4000,
+		// Reasoning models (DeepSeek) spend most output tokens thinking; 4k cut answers off.
+		maxOutputTokens: 12_000,
 	});
 	const results = await Promise.all(
 		object.items.flatMap((item) => {
