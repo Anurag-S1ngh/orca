@@ -319,10 +319,18 @@ export const researchRouter = {
 
 	/** Step 4: extract checked evidence from the next batch of pages. Call until `remaining` is 0. */
 	extract: publicProcedure
-		.input(runIdInput)
+		.input(
+			runIdInput.extend({
+				/** Put pages whose extraction failed (busy models) back in the queue. */
+				retryFailed: z.boolean().default(false),
+			})
+		)
 		.handler(async ({ input, context }) => {
 			const { db, engineEnv } = context;
 			const run = await loadRun(db, input.runId);
+			if (input.retryFailed) {
+				run.progress.failedExtractUrls = [];
+			}
 			const budget = new Budget(DEFAULT_BUDGET, run.usage);
 			const log = new DbRunLog();
 
