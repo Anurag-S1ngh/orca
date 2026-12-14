@@ -192,7 +192,10 @@ async function tryCandidate<T>(
 					request.timeoutMs ?? DEFAULT_TIMEOUT_MS
 				),
 			});
+			// Tokens are spent even if the answer turns out unusable.
 			budget.addTokens(result.usage.inputTokens, result.usage.outputTokens);
+			// Reading the output throws when it was cut off or invalid, so read it before logging success.
+			const object = result.output as T;
 			log.add({
 				step: "model",
 				level: "info",
@@ -206,7 +209,7 @@ async function tryCandidate<T>(
 			return {
 				ok: true,
 				result: {
-					object: result.output as T,
+					object,
 					provider: candidate.provider,
 					modelId: candidate.modelId,
 				},
