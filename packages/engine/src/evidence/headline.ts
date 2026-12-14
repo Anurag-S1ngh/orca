@@ -8,8 +8,13 @@ const WEIGHT: Record<Strength, number> = { strong: 3, medium: 2, weak: 1 };
 /** Fewer counted items than this and we refuse to call it. */
 const MIN_ITEMS = 3;
 const MIN_STRONG_FOR_YES = 2;
-/** Score as a share of all counted weight: +40% or more is "yes", -40% or less is "no". */
-const VERDICT_SHARE = 0.4;
+/**
+ * Score as a share of all counted weight: +25% or more is "yes", -25% or less
+ * is "no". Not higher because ≥30% of searches look for evidence against by
+ * design, which pulls every score toward 0. Set from the 6-idea eval
+ * (docs/evaluation.md); 0.4 called all six "partly".
+ */
+const VERDICT_SHARE = 0.25;
 /** Below this share of weight against, warn that counter-evidence is thin. */
 const THIN_AGAINST_SHARE = 0.2;
 const MONTHLY = /month|mois|\bmo\b|mensuel/iu;
