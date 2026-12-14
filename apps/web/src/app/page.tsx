@@ -34,7 +34,7 @@ export default function StartPage() {
 				targetCustomer: targetCustomer.trim() || undefined,
 				guess: { pays },
 			}),
-		onSuccess: ({ runId }) => router.push(`/run/${runId}`),
+		onSuccess: ({ runId }) => router.push(`/run?id=${runId}`),
 		onError: (error) =>
 			toast.error(`Could not start the research: ${error.message}`),
 	});

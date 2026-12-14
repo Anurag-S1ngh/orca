@@ -1,19 +1,15 @@
 "use client";
 
 import { Button } from "@orca/ui/components/button";
-import { use } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { DecisionPanel } from "@/components/run/decision-panel";
 import { EvidenceList } from "@/components/run/evidence-list";
 import { HeadlinePanel } from "@/components/run/headline-panel";
 import { ProgressPanel } from "@/components/run/progress-panel";
 import { stageOf, usePipeline } from "@/components/run/use-pipeline";
 
-export default function RunPage({
-	params,
-}: {
-	params: Promise<{ id: string }>;
-}) {
-	const { id } = use(params);
+function RunView({ id }: { id: string }) {
 	const { run, running, error, retry, retryFailedPages, setRun } =
 		usePipeline(id);
 
@@ -99,5 +95,26 @@ export default function RunPage({
 				</>
 			)}
 		</main>
+	);
+}
+
+function RunFromQuery() {
+	const id = useSearchParams().get("id");
+	if (!id) {
+		return (
+			<main className="mx-auto w-full max-w-3xl px-5 py-10" role="alert">
+				No research run given. Start a new one from the home page.
+			</main>
+		);
+	}
+	return <RunView id={id} />;
+}
+
+/** /run?id=... (a query string, so the app can be exported as static files). */
+export default function RunPage() {
+	return (
+		<Suspense>
+			<RunFromQuery />
+		</Suspense>
 	);
 }

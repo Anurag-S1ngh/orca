@@ -43,7 +43,8 @@ const SERVER_URL = (process.env.NEXT_PUBLIC_SERVER_URL ?? "").replace(
 );
 
 export const link = new RPCLink({
-	url: `${SERVER_URL}/rpc`,
+	// Empty in production: the API is served from the same origin as the app.
+	url: () => `${SERVER_URL || window.location.origin}/rpc`,
 });
 
 export const client: AppRouterClient = createORPCClient(link);
