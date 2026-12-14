@@ -31,7 +31,8 @@ import {
 	synthesize,
 } from "@orca/engine";
 import { ORPCError } from "@orpc/server";
-import { and, asc, desc, eq } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { publicProcedure } from "../index";
 import { DbCache } from "../services/db-cache";
@@ -43,10 +44,8 @@ const PAGES_PER_CALL = 8;
 const MAX_STORED_RAW_CHARS = 20_000;
 const INSERT_CHUNK = 25;
 const EVENTS_RETURNED = 200;
+const MY_RUNS_LIMIT = 50;
 
-const guessSchema = z.object({
-	pays: z.enum(["yes", "partly", "no"]),
-});
 const decisionSchema = z.object({
 	choice: z.enum(["go", "change_target", "stop"]),
 	reason: z.string().trim().min(10).max(2000),
@@ -71,14 +70,33 @@ const progressSchema = z.object({
 	/** Pages whose extraction failed in every model; skipped, can be retried later. */
 	failedExtractUrls: z.array(z.string()).default([]),
 	rejectedQuotes: z.number().int().default(0),
-	/** Checkpoint 1: the founder's guess, made before any result is shown. */
-	guess: guessSchema.optional(),
 	/** Competitors, gaps and devil's advocate; every sentence cites a quote. */
 	synthesis: synthesisSchema.optional(),
 	/** Final checkpoint: the founder's decision. The agent never fills this in. */
 	decision: decisionSchema.optional(),
 });
 type Progress = z.infer<typeof progressSchema>;
+
+/**
+ * Updates only the given keys of the run's progress JSON, inside the database.
+ * Steps can overlap (the summary is written while the founder decides, "Search
+ * harder" runs while they vote), so writing back a whole progress object read
+ * earlier would silently drop what another step saved in the meantime.
+ */
+function patchProgress(patch: Partial<Progress>): SQL {
+	let expression = sql`coalesce(${runs.progress}, '{}')`;
+	for (const [key, value] of Object.entries(patch)) {
+		if (value !== undefined) {
+			expression = sql`json_set(${expression}, ${`$.${key}`}, json(${JSON.stringify(value)}))`;
+		}
+	}
+	return expression;
+}
+
+/** A pipeline step's next status, except that a decided run stays decided. */
+function nextStatus(status: string): SQL {
+	return sql`case when ${runs.status} = 'decided' then 'decided' else ${status} end`;
+}
 
 const voteSchema = z.enum(["relevant", "not_relevant"]).nullable();
 
@@ -151,14 +169,20 @@ async function insertChunked<T>(
 export const researchRouter = {
 	/** Step 1: create a run and plan the searches. */
 	start: publicProcedure
-		.input(researchInputSchema.extend({ guess: guessSchema }))
+		.input(researchInputSchema)
 		.handler(async ({ input, context }) => {
+			// New runs spend search credits and model quota, so they need an account.
+			// Servers without WorkOS keys (sign-in switched off) keep working without one.
+			if (context.authEnabled && !context.user) {
+				throw new ORPCError("UNAUTHORIZED", {
+					message: "Sign in to start a research run",
+				});
+			}
 			const { db, engineEnv } = context;
-			const { guess, ...research } = input;
 			const budget = new Budget(DEFAULT_BUDGET);
 			const log = new DbRunLog();
 			const plan = await planQueries({
-				input: research,
+				input,
 				candidates: buildCandidates(modelConfigFromEnv(engineEnv)),
 				budget,
 				log,
@@ -171,12 +195,12 @@ export const researchRouter = {
 				extractedUrls: [],
 				failedExtractUrls: [],
 				rejectedQuotes: 0,
-				guess,
 			};
 			await db.insert(runs).values({
 				id: runId,
+				userId: context.user?.id ?? null,
 				status: "planned",
-				input: research,
+				input,
 				plan,
 				usage: budget.snapshot(),
 				progress,
@@ -187,6 +211,40 @@ export const researchRouter = {
 
 			return { runId, plan, usage: budget.snapshot(), limits: budget.limits };
 		}),
+
+	/** The signed-in founder's runs, newest first. Runs stay readable by link either way. */
+	mine: publicProcedure.handler(async ({ context }) => {
+		if (!context.user) {
+			throw new ORPCError("UNAUTHORIZED", {
+				message: "Sign in to see your research",
+			});
+		}
+		const rows = await context.db
+			.select({
+				id: runs.id,
+				status: runs.status,
+				input: runs.input,
+				progress: runs.progress,
+				createdAt: runs.createdAt,
+			})
+			.from(runs)
+			.where(eq(runs.userId, context.user.id))
+			.orderBy(desc(runs.createdAt))
+			.limit(MY_RUNS_LIMIT);
+		return rows.map((row) => {
+			const input = researchInputSchema.parse(row.input);
+			const progress = progressSchema.parse(row.progress);
+			return {
+				runId: row.id,
+				idea: input.idea,
+				region: input.region,
+				targetCustomer: input.targetCustomer,
+				status: row.status,
+				decision: progress.decision?.choice ?? null,
+				createdAt: row.createdAt.toISOString(),
+			};
+		});
+	}),
 
 	/** Step 2: run the next batch of planned searches. Call until `remaining` is 0. */
 	search: publicProcedure
@@ -222,9 +280,9 @@ export const researchRouter = {
 			await db
 				.update(runs)
 				.set({
-					status: remaining === 0 ? "searched" : "searching",
+					status: nextStatus(remaining === 0 ? "searched" : "searching"),
 					usage: budget.snapshot(),
-					progress: { ...run.progress, searchedQueryIds },
+					progress: patchProgress({ searchedQueryIds }),
 					updatedAt: new Date(),
 				})
 				.where(eq(runs.id, input.runId));
@@ -323,7 +381,7 @@ export const researchRouter = {
 			await db
 				.update(runs)
 				.set({
-					status: remaining === 0 ? "read" : "reading",
+					status: nextStatus(remaining === 0 ? "read" : "reading"),
 					usage: budget.snapshot(),
 					updatedAt: new Date(),
 				})
@@ -384,16 +442,15 @@ export const researchRouter = {
 			await db
 				.update(runs)
 				.set({
-					status: "reading",
+					status: nextStatus("reading"),
 					plan: { ...run.plan, queries: [...run.plan.queries, ...added] },
 					usage: budget.snapshot(),
-					progress: {
-						...run.progress,
+					progress: patchProgress({
 						searchedQueryIds: [
 							...run.progress.searchedQueryIds,
 							...added.map((q) => q.id),
 						],
-					},
+					}),
 					updatedAt: new Date(),
 				})
 				.where(eq(runs.id, input.runId));
@@ -463,8 +520,7 @@ export const researchRouter = {
 			);
 
 			const failed = new Set(result.failedUrls);
-			const progress: Progress = {
-				...run.progress,
+			const progress: Partial<Progress> = {
 				extractedUrls: [
 					...run.progress.extractedUrls,
 					...batch.filter((p) => !failed.has(p.url)).map((p) => p.url),
@@ -479,9 +535,9 @@ export const researchRouter = {
 			await db
 				.update(runs)
 				.set({
-					status: remaining === 0 ? "extracted" : "extracting",
+					status: nextStatus(remaining === 0 ? "extracted" : "extracting"),
 					usage: budget.snapshot(),
-					progress,
+					progress: patchProgress(progress),
 					updatedAt: new Date(),
 				})
 				.where(eq(runs.id, input.runId));
@@ -526,7 +582,7 @@ export const researchRouter = {
 			await db
 				.update(runs)
 				.set({
-					progress: { ...run.progress, synthesis },
+					progress: patchProgress({ synthesis }),
 					usage: budget.snapshot(),
 					updatedAt: new Date(),
 				})
@@ -572,17 +628,18 @@ export const researchRouter = {
 		.input(runIdInput.extend(decisionSchema.omit({ decidedAt: true }).shape))
 		.handler(async ({ input, context }) => {
 			const { db } = context;
-			const run = await loadRun(db, input.runId);
-			const { runId, ...decision } = input;
-			const progress: Progress = {
-				...run.progress,
-				decision: { ...decision, decidedAt: new Date().toISOString() },
-			};
+			await loadRun(db, input.runId); // 404 for an unknown run
+			const { runId, ...choice } = input;
+			const decision = { ...choice, decidedAt: new Date().toISOString() };
 			await db
 				.update(runs)
-				.set({ status: "decided", progress, updatedAt: new Date() })
+				.set({
+					status: "decided",
+					progress: patchProgress({ decision }),
+					updatedAt: new Date(),
+				})
 				.where(eq(runs.id, runId));
-			return { decision: progress.decision };
+			return { decision };
 		}),
 
 	/** Current state of a run, for the progress screen and replay. */

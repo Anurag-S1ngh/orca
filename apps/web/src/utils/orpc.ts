@@ -13,6 +13,10 @@ export function createQueryClient() {
 	return new QueryClient({
 		queryCache: new QueryCache({
 			onError: (error, query) => {
+				// Background checks (e.g. "who is signed in") fail quietly; the UI has a fallback.
+				if (query.meta?.silentError) {
+					return;
+				}
 				toast.error(`Error: ${error.message}`, {
 					action: {
 						label: "retry",
@@ -42,9 +46,13 @@ const SERVER_URL = (process.env.NEXT_PUBLIC_SERVER_URL ?? "").replace(
 	""
 );
 
+/** The API origin: empty in production, where the API is served from the same origin as the app. */
+export const apiOrigin = (): string => SERVER_URL || window.location.origin;
+
 export const link = new RPCLink({
-	// Empty in production: the API is served from the same origin as the app.
-	url: () => `${SERVER_URL || window.location.origin}/rpc`,
+	url: () => `${apiOrigin()}/rpc`,
+	// Sends the sign-in cookie; needed in local dev, where the API runs on another port.
+	fetch: (request, init) => fetch(request, { ...init, credentials: "include" }),
 });
 
 export const client: AppRouterClient = createORPCClient(link);

@@ -28,18 +28,24 @@ export const cacheEntries = sqliteTable(
  * One research run. JSON columns are validated with the engine's Zod schemas
  * when read, so this package does not depend on the engine.
  */
-export const runs = sqliteTable("runs", {
-	id: text().primaryKey(),
-	/** planned -> searched -> read (later phases add more). */
-	status: text().notNull(),
-	input: text({ mode: "json" }).notNull(),
-	plan: text({ mode: "json" }),
-	usage: text({ mode: "json" }).notNull(),
-	/** Step bookkeeping, e.g. which planned searches already ran. */
-	progress: text({ mode: "json" }).notNull(),
-	createdAt: integer({ mode: "timestamp_ms" }).notNull(),
-	updatedAt: integer({ mode: "timestamp_ms" }).notNull(),
-});
+export const runs = sqliteTable(
+	"runs",
+	{
+		id: text().primaryKey(),
+		/** WorkOS user ID when the founder was signed in; null for anonymous runs. */
+		userId: text(),
+		/** planned -> searched -> read (later phases add more). */
+		status: text().notNull(),
+		input: text({ mode: "json" }).notNull(),
+		plan: text({ mode: "json" }),
+		usage: text({ mode: "json" }).notNull(),
+		/** Step bookkeeping, e.g. which planned searches already ran. */
+		progress: text({ mode: "json" }).notNull(),
+		createdAt: integer({ mode: "timestamp_ms" }).notNull(),
+		updatedAt: integer({ mode: "timestamp_ms" }).notNull(),
+	},
+	(t) => [index("runs_user_created_idx").on(t.userId, t.createdAt)]
+);
 
 /** Every search result of a run (one row per URL per search that found it). */
 export const runResults = sqliteTable(

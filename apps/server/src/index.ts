@@ -7,6 +7,7 @@ import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { registerAuthRoutes } from "./auth";
 import { createContext } from "./context";
 import { ENV } from "./env.server";
 
@@ -18,8 +19,12 @@ app.use(
 	cors({
 		origin: ENV.CORS_ORIGIN,
 		allowMethods: ["GET", "POST", "OPTIONS"],
+		// The session cookie rides along on API calls from the dev web server (another port).
+		credentials: true,
 	})
 );
+
+registerAuthRoutes(app);
 
 export const apiHandler = new OpenAPIHandler(appRouter, {
 	plugins: [

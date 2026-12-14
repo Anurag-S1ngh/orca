@@ -114,7 +114,6 @@ for (const c of CASES) {
 			idea: c.idea,
 			region: c.region,
 			targetCustomer: c.targetCustomer,
-			guess: { pays: "partly" },
 		});
 		await drain("search", { runId });
 		await drain("read", { runId, max: 8 });

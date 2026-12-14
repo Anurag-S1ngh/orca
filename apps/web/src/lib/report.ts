@@ -1,6 +1,5 @@
 import type { RunState } from "./run";
 import {
-	GUESS_TEXT,
 	SOURCE_TYPE_TEXT,
 	SPEND_BOX_LABELS,
 	VERDICT_TEXT,
@@ -13,7 +12,7 @@ export const DECISION_TEXT = {
 	stop: "Stop: nobody pays and I can't see why that would change",
 } as const;
 
-/** Markdown report of a decided run: the founder's guess and decision next to the sourced evidence. */
+/** Markdown report of a decided run: the founder's decision next to the sourced evidence. */
 export function buildReport(run: RunState): string {
 	const { input, headline, progress, usage } = run;
 	const counted = run.evidence.filter((e) => e.founderVote !== "not_relevant");
@@ -38,7 +37,6 @@ export function buildReport(run: RunState): string {
 		"",
 		"## Founder's judgment",
 		"",
-		`- Guess before research: ${progress.guess ? GUESS_TEXT[progress.guess.pays] : "not recorded"}`,
 	];
 	if (progress.decision) {
 		lines.push(

@@ -5,12 +5,13 @@ import { Input } from "@orca/ui/components/input";
 import { Label } from "@orca/ui/components/label";
 import { Textarea } from "@orca/ui/components/textarea";
 import { useMutation } from "@tanstack/react-query";
+import { ArrowRight, Download } from "lucide-react";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { buildReport, DECISION_TEXT, downloadText } from "@/lib/report";
 import type { RunState } from "@/lib/run";
-import { compareGuess, GUESS_TEXT, segmentsOf, VERDICT_TEXT } from "@/lib/run";
+import { segmentsOf, VERDICT_TEXT } from "@/lib/run";
 import { client } from "@/utils/orpc";
 import type { MathsDraft } from "./market-maths";
 import { MarketMathsFields, parseMaths, suggestedDraft } from "./market-maths";
@@ -19,49 +20,48 @@ type Choice = keyof typeof DECISION_TEXT;
 const CHOICES = Object.entries(DECISION_TEXT) as [Choice, string][];
 const MIN_TEXT = 10;
 
-const COMPARISON_TEXT = {
-	match: "Your guess matched the evidence.",
-	near: "Your guess was partly right.",
-	miss: "Your guess was the opposite of the evidence. Worth asking why.",
-	unknown: "There was not enough evidence to check your guess.",
-} as const;
-
 function Reveal({ run }: { run: RunState }) {
-	const { guess, decision } = run.progress;
-	const comparison = guess
-		? compareGuess(guess.pays, run.headline.verdict)
-		: "unknown";
+	const { decision } = run.progress;
 	const slug = run.input.idea
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/gu, "-")
 		.slice(0, 40);
 	return (
-		<section aria-labelledby="reveal-title" className="rounded-lg border p-5">
-			<h2 className="font-medium" id="reveal-title">
-				Your guess vs the evidence
+		<section
+			aria-labelledby="reveal-title"
+			className="pop-in bg-surface scroll-mt-36 rounded-[24px] p-5 text-center sm:p-8 lg:-mx-24 lg:p-10 xl:-mx-32"
+			id="decide"
+		>
+			<h2
+				className="text-[32px] leading-[1.1] tracking-[-0.02em] sm:text-[44px]"
+				id="reveal-title"
+			>
+				Your decision
 			</h2>
-			<dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-				<div>
-					<dt className="text-muted-foreground">You guessed</dt>
-					<dd>{guess ? GUESS_TEXT[guess.pays] : "Not recorded"}</dd>
+			<dl className="mt-6 grid gap-3 text-left sm:grid-cols-2">
+				<div className="bg-background soft-shadow rounded-[20px] p-4">
+					<dt className="text-muted-foreground text-sm">Evidence says</dt>
+					<dd className="font-heading mt-1 text-xl">
+						{VERDICT_TEXT[run.headline.verdict]}
+					</dd>
 				</div>
-				<div>
-					<dt className="text-muted-foreground">Evidence says</dt>
-					<dd>{VERDICT_TEXT[run.headline.verdict]}</dd>
+				<div className="bg-background soft-shadow rounded-[20px] p-4">
+					<dt className="text-muted-foreground text-sm">You decided</dt>
+					<dd className="font-heading mt-1 text-xl">
+						{decision ? DECISION_TEXT[decision.choice] : "Not recorded"}
+					</dd>
+					{decision?.target ? (
+						<dd className="text-muted-foreground mt-1 text-sm">
+							Focus: {decision.target}
+						</dd>
+					) : null}
 				</div>
 			</dl>
-			<p className="mt-3 text-sm font-medium">{COMPARISON_TEXT[comparison]}</p>
-			{decision ? (
-				<p className="mt-3 text-sm">
-					You decided: <strong>{DECISION_TEXT[decision.choice]}</strong>
-					{decision.target ? ` · Focus: ${decision.target}` : null}
-				</p>
-			) : null}
 			<Button
-				className="mt-4"
+				className="mt-6"
 				onClick={() => downloadText(`orca-${slug}.md`, buildReport(run))}
-				variant="outline"
 			>
+				<Download aria-hidden="true" data-icon="inline-start" />
 				Download report (Markdown)
 			</Button>
 		</section>
@@ -115,14 +115,21 @@ export function DecisionPanel({
 	};
 
 	return (
-		<section aria-labelledby="decide-title" className="rounded-lg border p-5">
-			<h2 className="font-medium" id="decide-title">
+		<section
+			aria-labelledby="decide-title"
+			className="pop-in bg-surface scroll-mt-36 rounded-[24px] p-5 sm:p-8 lg:-mx-24 lg:p-10 xl:-mx-32"
+			id="decide"
+		>
+			<h2
+				className="text-center text-[32px] leading-[1.1] tracking-[-0.02em] sm:text-[44px]"
+				id="decide-title"
+			>
 				Your decision
 			</h2>
-			<p className="text-muted-foreground mt-1 text-sm">
-				Orca does not decide for you. Your guess is revealed after you commit.
+			<p className="text-muted-foreground mt-2 text-center text-[15px]">
+				Orca does not decide for you.
 			</p>
-			<form className="mt-4 grid gap-4" onSubmit={onSubmit}>
+			<form className="mt-6 grid gap-5" onSubmit={onSubmit}>
 				<div className="grid gap-2">
 					<Label htmlFor="target">
 						Which customer group will you focus on?
@@ -132,6 +139,9 @@ export function DecisionPanel({
 							{segments.map((g) => (
 								<Button
 									aria-pressed={target === g.name}
+									className={
+										target === g.name ? "" : "bg-background hover:bg-accent"
+									}
 									key={g.name}
 									onClick={() => setTarget(g.name)}
 									size="sm"
@@ -155,12 +165,12 @@ export function DecisionPanel({
 					<legend className="sr-only">Decision</legend>
 					{CHOICES.map(([value, label]) => (
 						<label
-							className="flex cursor-pointer items-start gap-2 text-sm"
+							className="press-squash bg-background has-checked:ring-foreground has-focus-visible:outline-ring flex min-h-12 cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 text-[15px] has-checked:ring-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
 							key={value}
 						>
 							<input
 								checked={choice === value}
-								className="accent-primary mt-1"
+								className="accent-primary mt-1 size-4 shrink-0"
 								name="choice"
 								onChange={() => setChoice(value)}
 								required
@@ -194,11 +204,12 @@ export function DecisionPanel({
 					/>
 				</div>
 				<Button
-					className="justify-self-start"
+					className="w-full sm:w-auto sm:justify-self-start"
 					disabled={decide.isPending || !choice}
 					type="submit"
 				>
 					{decide.isPending ? "Saving…" : "Record my decision"}
+					<ArrowRight aria-hidden="true" data-icon="inline-end" />
 				</Button>
 			</form>
 		</section>

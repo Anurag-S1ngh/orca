@@ -1,5 +1,6 @@
 import { Input } from "@orca/ui/components/input";
 import { Label } from "@orca/ui/components/label";
+import { RollingNumber } from "@/components/motion";
 import type { MarketMaths, RunState } from "@/lib/run";
 import { domainOf, yearlyRevenue } from "@/lib/run";
 
@@ -64,12 +65,12 @@ export function MarketMathsFields({
 			onChange({ ...draft, [key]: e.target.value });
 
 	return (
-		<fieldset className="grid gap-3 rounded-md border p-4">
-			<legend className="px-1 text-sm font-medium">
+		<fieldset className="bg-background grid gap-3 rounded-[20px] p-4 sm:p-5">
+			<legend className="float-left mb-1 w-full text-base">
 				Market maths{" "}
 				<span className="text-muted-foreground">(optional, your numbers)</span>
 			</legend>
-			<p className="text-muted-foreground text-sm">
+			<p className="text-muted-foreground clear-left text-sm">
 				Orca does not guess market size. Enter numbers you can defend; the price
 				is pre-filled from the prices found.
 			</p>
@@ -82,7 +83,7 @@ export function MarketMathsFields({
 					))}
 				</ul>
 			) : null}
-			<div className="grid gap-3 sm:grid-cols-4">
+			<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
 				<div className="grid gap-1">
 					<Label htmlFor="customers">Customers in the region</Label>
 					<Input
@@ -127,10 +128,22 @@ export function MarketMathsFields({
 					/>
 				</div>
 			</div>
-			<p aria-live="polite" className="text-sm">
-				{maths
-					? `${maths.customers.toLocaleString()} × ${maths.sharePercent}% × ${maths.monthlyPrice} ${maths.currency} × 12 = ${Math.round(yearlyRevenue(maths)).toLocaleString()} ${maths.currency} per year`
-					: "Fill in all numbers to see the yearly revenue."}
+			<p
+				aria-live="polite"
+				className="bg-surface rounded-2xl px-4 py-3 text-sm"
+			>
+				{maths ? (
+					<>
+						{`${maths.customers.toLocaleString()} × ${maths.sharePercent}% × ${maths.monthlyPrice} ${maths.currency} × 12 = `}
+						<strong className="font-heading text-base font-medium">
+							<RollingNumber value={Math.round(yearlyRevenue(maths))} />{" "}
+							{maths.currency}
+						</strong>
+						{" per year"}
+					</>
+				) : (
+					"Fill in all numbers to see the yearly revenue."
+				)}
 			</p>
 		</fieldset>
 	);

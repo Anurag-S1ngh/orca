@@ -22,7 +22,7 @@ export const server = Cloudflare.Worker("server", {
 	// Build it first (bun run deploy does): apps/web/out.
 	assets: {
 		directory: "../../apps/web/out",
-		runWorkerFirst: ["/rpc/*", "/api-reference/*"],
+		runWorkerFirst: ["/rpc/*", "/api-reference/*", "/auth/*"],
 		notFoundHandling: "404-page",
 	},
 	env: {
@@ -35,6 +35,10 @@ export const server = Cloudflare.Worker("server", {
 		GOOGLE_API_KEY: optionalSecret("GOOGLE_API_KEY"),
 		SEARXNG_URL: optionalString("SEARXNG_URL"),
 		ENABLE_DUCKDUCKGO: optionalString("ENABLE_DUCKDUCKGO", "true"),
+		// Optional sign-in (WorkOS AuthKit). Empty means sign-in is switched off.
+		WORKOS_API_KEY: optionalSecret("WORKOS_API_KEY"),
+		WORKOS_CLIENT_ID: optionalString("WORKOS_CLIENT_ID"),
+		WORKOS_COOKIE_PASSWORD: optionalSecret("WORKOS_COOKIE_PASSWORD"),
 	},
 	dev: {
 		port: 3002,

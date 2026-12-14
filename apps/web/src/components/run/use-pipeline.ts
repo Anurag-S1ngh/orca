@@ -80,6 +80,8 @@ export function usePipeline(runId: string) {
 	const queryClient = useQueryClient();
 	const [error, setError] = useState<string>();
 	const [running, setRunning] = useState(false);
+	/** True while the summary is being written in the background (part of `running`). */
+	const [summarising, setSummarising] = useState(false);
 	const started = useRef(false);
 
 	const options = orpc.research.get.queryOptions({ input: { runId } });
@@ -92,6 +94,15 @@ export function usePipeline(runId: string) {
 		() => void queryClient.invalidateQueries({ queryKey: options.queryKey }),
 		[queryClient, options.queryKey]
 	);
+
+	const writeSummary = useCallback(async () => {
+		setSummarising(true);
+		try {
+			await summarise(runId);
+		} finally {
+			setSummarising(false);
+		}
+	}, [runId]);
 
 	/** Runs work with the shared running/error state. */
 	const track = useCallback(
@@ -125,10 +136,11 @@ export function usePipeline(runId: string) {
 				}
 				if (stage !== "review" && stage !== "decided") {
 					await drain(() => client.research.extract({ runId }), refresh);
-					await summarise(runId);
+					refresh();
+					await writeSummary();
 				}
 			}),
-		[runId, refresh, track]
+		[runId, refresh, track, writeSummary]
 	);
 
 	/** "Search harder against this idea": extra counter-searches, then read and extract their pages. */
@@ -142,9 +154,10 @@ export function usePipeline(runId: string) {
 					refresh
 				);
 				await drain(() => client.research.extract({ runId }), refresh);
-				await summarise(runId);
+				refresh();
+				await writeSummary();
 			}),
-		[runId, refresh, track]
+		[runId, refresh, track, writeSummary]
 	);
 
 	/** Re-queues pages whose extraction failed on busy free models, then extracts them. */
@@ -183,5 +196,14 @@ export function usePipeline(runId: string) {
 		[queryClient, options.queryKey]
 	);
 
-	return { run, running, error, retry, retryFailedPages, searchHarder, setRun };
+	return {
+		run,
+		running,
+		summarising,
+		error,
+		retry,
+		retryFailedPages,
+		searchHarder,
+		setRun,
+	};
 }

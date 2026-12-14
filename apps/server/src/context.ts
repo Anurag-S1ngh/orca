@@ -1,6 +1,7 @@
 import type { Context as ApiContext } from "@orca/api/context";
 import type { EngineEnv } from "@orca/engine";
 import type { Context as HonoContext } from "hono";
+import { authEnabled, readSessionUser } from "./auth";
 import { ENV } from "./env.server";
 import { getDb } from "./services";
 
@@ -23,10 +24,15 @@ function engineEnv(): EngineEnv {
 	};
 }
 
-export function createContext(
-	_options: CreateContextOptions
-): Promise<ApiContext> {
-	return Promise.resolve({ db: getDb(), engineEnv: engineEnv() });
+export async function createContext({
+	context,
+}: CreateContextOptions): Promise<ApiContext> {
+	return {
+		authEnabled: authEnabled(),
+		db: getDb(),
+		engineEnv: engineEnv(),
+		user: await readSessionUser(context),
+	};
 }
 
 export type Context = Awaited<ReturnType<typeof createContext>>;
