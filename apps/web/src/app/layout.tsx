@@ -15,8 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: "orca",
-	description: "orca",
+	title: "Orca: market research with receipts",
+	description:
+		"Find out whether your customers already pay to solve the problem, with a source for every claim.",
 };
 
 export default function RootLayout({
