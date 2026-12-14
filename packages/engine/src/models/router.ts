@@ -45,6 +45,7 @@ export function buildCandidates(config: ModelConfig): ModelCandidate[] {
 			name: "opencode-go",
 			baseURL: "https://opencode.ai/inference/go/v1",
 			apiKey: config.devOpencodeGoApiKey,
+			supportsStructuredOutputs: true,
 			// Go asks clients to identify themselves and send a stable session id.
 			headers: {
 				"User-Agent": "orca-dev/0.1",
