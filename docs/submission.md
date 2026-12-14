@@ -32,13 +32,13 @@ Sections required by the AI Agents for Founders Challenge (HETIC 2026). Numbers 
 
 **Task:** for a product idea and a region, find out whether the target customers already pay to solve the problem: competitors and prices, paid staff or services, free workarounds, evidence against, and a sourced summary to base a decision on.
 
-|                                   | Before (manual) | After (Orca)                                                                                      |
-| --------------------------------- | --------------- | ------------------------------------------------------------------------------------------------- |
-| Searching and reading             | _To measure_    | 15 searches and 40 pages, automatic                                                               |
-| Collecting quotes with sources    | _To measure_    | Automatic; every quote checked against its page                                                   |
-| Agent time per run                | —               | **~2 minutes** measured with a fast model (112 s, run `03a535fa`); longer when free Gemma is busy |
-| Founder review (votes + decision) | —               | _To measure_                                                                                      |
-| **Total**                         | _To measure_    | _To measure_                                                                                      |
+|                                   | Before (manual) | After (Orca)                                                                                                                                  |
+| --------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Searching and reading             | _To measure_    | 15 searches and 40 pages, automatic                                                                                                           |
+| Collecting quotes with sources    | _To measure_    | Automatic; every quote checked against its page                                                                                               |
+| Agent time per run                | —               | **~2 minutes** measured with a fast model (108–125 s over 6 runs, [evaluation](evaluation.md)); about 6 minutes on free Gemma when it is busy |
+| Founder review (votes + decision) | —               | _To measure_                                                                                                                                  |
+| **Total**                         | _To measure_    | _To measure_                                                                                                                                  |
 
 **How to measure (before submitting):** give 2–3 classmates the same idea and region (for example "Invoice chasing tool for design studios", United Kingdom). Ask them to answer the same question by hand with a search engine, collecting at least 10 sourced quotes for and against, and time them. Then time the same people using Orca, including review and decision. Report both times, and the number of sourced quotes each produced.
 
