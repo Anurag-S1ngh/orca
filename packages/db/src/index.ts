@@ -17,8 +17,12 @@ async function fetchWithRetry(
 ): Promise<Response> {
 	for (let attempt = 0; ; attempt += 1) {
 		try {
+			// A Request body can be read once, so every attempt sends a fresh clone.
 			// biome-ignore lint/performance/noAwaitInLoops: a retry must wait for the failed attempt
-			const response = await fetch(input, init);
+			const response = await fetch(
+				input instanceof Request ? input.clone() : input,
+				init
+			);
 			const body = await response.arrayBuffer();
 			return new Response(body, {
 				status: response.status,
