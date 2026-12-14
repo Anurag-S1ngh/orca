@@ -22,7 +22,8 @@ export const DEFAULT_BUDGET: BudgetLimits = {
 	searches: 15,
 	counterSearches: 5,
 	pages: 40,
-	aiCalls: 25,
+	// ~11 successful calls for 40 pages; the rest absorbs failed attempts on busy free models.
+	aiCalls: 40,
 	maxCharsPerPage: 12_000,
 };
 
