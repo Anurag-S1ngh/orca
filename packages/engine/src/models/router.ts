@@ -46,6 +46,8 @@ export function buildCandidates(config: ModelConfig): ModelCandidate[] {
 			baseURL: "https://opencode.ai/inference/go/v1",
 			apiKey: config.devOpencodeGoApiKey,
 			supportsStructuredOutputs: true,
+			// No thinking: copying and labelling quotes doesn't need it, and it doubles the time.
+			transformRequestBody: (body) => ({ ...body, reasoning_effort: "none" }),
 			// Go asks clients to identify themselves and send a stable session id.
 			headers: {
 				"User-Agent": "orca-dev/0.1",
