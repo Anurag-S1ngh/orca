@@ -15,6 +15,13 @@ export const server = Cloudflare.Worker("server", {
 	compatibility: {
 		flags: ["nodejs_compat"],
 	},
+	// The web app is a static export served by this Worker: same origin, no CORS.
+	// Build it first (bun run deploy does): apps/web/out.
+	assets: {
+		directory: "../../apps/web/out",
+		runWorkerFirst: ["/rpc/*", "/api-reference/*"],
+		notFoundHandling: "404-page",
+	},
 	env: {
 		DATABASE_URL: Config.Redacted("DATABASE_URL"),
 		CORS_ORIGIN: Config.String("CORS_ORIGIN"),
@@ -27,7 +34,7 @@ export const server = Cloudflare.Worker("server", {
 		ENABLE_DUCKDUCKGO: optionalString("ENABLE_DUCKDUCKGO", "true"),
 	},
 	dev: {
-		port: 3000,
+		port: 3002,
 	},
 });
 

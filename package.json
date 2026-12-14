@@ -38,7 +38,7 @@
     "db:migrate": "turbo run db:migrate -F @orca/db --",
     "db:push": "turbo run db:push -F @orca/db --",
     "db:studio": "turbo run db:studio -F @orca/db --",
-    "deploy": "turbo run deploy -F @orca/infra --",
+    "deploy": "NEXT_PUBLIC_SERVER_URL= turbo run build -F web && turbo run deploy -F @orca/infra --",
     "destroy": "turbo run destroy -F @orca/infra --",
     "dev": "turbo run dev",
     "dev:server": "bun run --cwd apps/server dev:bun",
