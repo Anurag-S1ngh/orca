@@ -56,6 +56,31 @@ export function buildReport(run: RunState): string {
 			);
 		}
 	}
+	const { synthesis } = progress;
+	if (synthesis) {
+		const cite = (ids: string[]) =>
+			` (${ids.length} source${ids.length > 1 ? "s" : ""})`;
+		lines.push("", "## Who already sells to them", "");
+		for (const c of synthesis.competitors) {
+			lines.push(
+				`- **${c.name}**${c.pricing ? ` · ${c.pricing}` : ""}${c.complaint ? ` · ${c.complaint}` : ""}${cite(c.evidenceIds)}`
+			);
+		}
+		lines.push(
+			"",
+			"## Gaps",
+			"",
+			...synthesis.gaps.map((g) => `- ${g.text}${cite(g.evidenceIds)}`)
+		);
+		lines.push(
+			"",
+			"## Devil's advocate",
+			"",
+			...synthesis.devilsAdvocate.map(
+				(d) => `- ${d.text}${cite(d.evidenceIds)}`
+			)
+		);
+	}
 	lines.push("", "## Evidence", "");
 	for (const e of counted) {
 		lines.push(

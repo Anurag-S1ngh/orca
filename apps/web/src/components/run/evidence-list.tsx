@@ -39,7 +39,10 @@ function EvidenceCard({
 	const toggle = (vote: NonNullable<Vote>) =>
 		onVote(item.founderVote === vote ? null : vote);
 	return (
-		<li className={`rounded-lg border p-4 ${left ? "opacity-60" : ""}`}>
+		<li
+			className={`scroll-mt-4 rounded-lg border p-4 ${left ? "opacity-60" : ""}`}
+			id={item.id}
+		>
 			<div className="flex flex-wrap items-center gap-2 text-xs">
 				<span className="bg-muted rounded px-2 py-0.5 font-medium capitalize">
 					{item.strength}

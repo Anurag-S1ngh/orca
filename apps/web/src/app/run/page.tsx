@@ -7,6 +7,7 @@ import { DecisionPanel } from "@/components/run/decision-panel";
 import { EvidenceList } from "@/components/run/evidence-list";
 import { HeadlinePanel } from "@/components/run/headline-panel";
 import { ProgressPanel } from "@/components/run/progress-panel";
+import { SynthesisPanel } from "@/components/run/synthesis-panel";
 import { stageOf, usePipeline } from "@/components/run/use-pipeline";
 
 function RunView({ id }: { id: string }) {
@@ -110,6 +111,11 @@ function RunView({ id }: { id: string }) {
 							</Button>
 						</div>
 					) : null}
+					<SynthesisPanel
+						locked={stage === "decided"}
+						run={state}
+						setRun={setRun}
+					/>
 					<EvidenceList
 						locked={stage === "decided"}
 						run={state}

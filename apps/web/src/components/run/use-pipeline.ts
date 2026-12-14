@@ -30,6 +30,15 @@ export function stageOf(status: string): Stage {
 }
 
 const STEP_RETRIES = 2;
+
+/** Writes the summary after new evidence; best effort, the panel offers a retry. */
+async function summarise(runId: string): Promise<void> {
+	try {
+		await client.research.synthesize({ runId });
+	} catch {
+		// Busy free models: the summary panel shows a "Write summary" button instead.
+	}
+}
 const RETRY_DELAY_MS = 2000;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -116,6 +125,7 @@ export function usePipeline(runId: string) {
 				}
 				if (stage !== "review" && stage !== "decided") {
 					await drain(() => client.research.extract({ runId }), refresh);
+					await summarise(runId);
 				}
 			}),
 		[runId, refresh, track]
@@ -132,6 +142,7 @@ export function usePipeline(runId: string) {
 					refresh
 				);
 				await drain(() => client.research.extract({ runId }), refresh);
+				await summarise(runId);
 			}),
 		[runId, refresh, track]
 	);
