@@ -15,6 +15,8 @@ flowchart TD
 
     subgraph Server["API (Hono + oRPC on Cloudflare Workers, packages/api)"]
         A1[start] --> A2[search] --> A3[read] --> A4[extract]
+        A8[counterSearch]
+        A9[synthesize]
         A5[vote]
         A6[decide]
         A7[get]
@@ -28,6 +30,7 @@ flowchart TD
         V["Quote verifier (code)<br/>≥95% word match, numbers exact"]
         ST["Strength rules (code)"]
         H["Headline + Spend Map (code)<br/>strong 3 / medium 2 / weak 1"]
+        SY["Synthesis<br/>competitors, gaps, devil's advocate<br/>uncited sentences removed (code)"]
         M["Model router<br/>Gemma 4 31B → Gemma 4 26B (Google)<br/>→ Gemma 4 31B :free (OpenRouter)"]
     end
 
@@ -45,6 +48,8 @@ flowchart TD
     A4 --> X --> M
     X --> V --> ST
     A5 & A7 --> H
+    A8 --> P
+    A9 --> SY --> M
     Server <--> DB
 ```
 

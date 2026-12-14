@@ -17,7 +17,8 @@ Built for the _AI Agents for Founders Challenge, HETIC 2026_.
 3. **Search and read.** Tavily (free plan) returns results with page text; SearXNG and DuckDuckGo are fallbacks. Pages are picked round-robin across searches so every goal gets coverage.
 4. **Extract and verify.** The model proposes quotes in batches of 4 pages. Code keeps a quote only if ≥95% of its words appear in one window of the page _and_ every number matches exactly; the founder sees the page's own wording.
 5. **Review.** Headline ("Mostly yes / Partly / Mostly no / Not enough evidence"), the Spend Map (paid tool, paid person, free workaround, nothing), monthly price range, and warnings such as thin counter-evidence. Each quote can be marked relevant or not; the headline updates live.
-6. **Decide.** Go / change the target / stop, why, and what would change your mind (both required). Then your guess is revealed next to the evidence, and the report can be downloaded as Markdown.
+6. **Summary and second look.** The AI writes who already sells to them (with prices), the gaps, and a devil's-advocate case against the headline, from checked quotes only; code removes any sentence without a valid source. _Search harder against this idea_ runs 5 more counter-searches.
+7. **Decide.** Go / change the target / stop, why, and what would change your mind (both required). Then your guess is revealed next to the evidence, and the report can be downloaded as Markdown.
 
 See [docs/architecture.md](docs/architecture.md), [docs/evaluation.md](docs/evaluation.md) (4/6 exact on ideas with an expected answer) and [docs/submission.md](docs/submission.md) (AI disclosure, time saved, human judgment, responsible AI).
 
