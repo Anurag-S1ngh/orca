@@ -4,6 +4,7 @@ import {
 	allocateQueries,
 	enforcePlanRules,
 	MIN_AGAINST_SHARE,
+	planCounterQueries,
 	planQueries,
 } from "../src/planner/plan-queries";
 import { MemoryRunLog } from "../src/run-log";
@@ -158,5 +159,62 @@ describe("planQueries", () => {
 		expect(plan.marketLanguage).toBe("fr");
 		expect(plan.queries).toHaveLength(15);
 		expect(plan.warnings[0]).toContain("unavailable");
+	});
+});
+
+describe("planCounterQueries", () => {
+	const existing = [
+		{
+			id: "q01",
+			goal: "against" as const,
+			query: "kiné logiciel trop cher",
+			language: "fr",
+			rationale: "r",
+		},
+	];
+
+	test("adds new against-searches, skips ones already run, numbers them c01..", async () => {
+		const answer = JSON.stringify({
+			queries: [
+				{ query: "kiné logiciel trop cher", language: "fr", rationale: "dup" },
+				{
+					query: "kiné résilier abonnement agenda",
+					language: "fr",
+					rationale: "r",
+				},
+			],
+		});
+		const queries = await planCounterQueries({
+			input,
+			existing,
+			candidates: [scriptedCandidate([answer])],
+			budget: new Budget({ ...DEFAULT_BUDGET, counterSearches: 3 }),
+			log: new MemoryRunLog(),
+		});
+		expect(queries).toHaveLength(3);
+		expect(queries[0]).toMatchObject({
+			id: "c01",
+			query: "kiné résilier abonnement agenda",
+			goal: "against",
+			counter: true,
+		});
+		expect(queries.map((q) => q.id)).toEqual(["c01", "c02", "c03"]);
+		expect(
+			queries
+				.slice(1)
+				.every((q) => q.rationale === "Template search (fallback)")
+		).toBe(true);
+	});
+
+	test("falls back to templates when no model answers", async () => {
+		const queries = await planCounterQueries({
+			input,
+			existing,
+			candidates: [],
+			budget: new Budget(DEFAULT_BUDGET),
+			log: new MemoryRunLog(),
+		});
+		expect(queries).toHaveLength(5);
+		expect(queries.every((q) => q.goal === "against" && q.counter)).toBe(true);
 	});
 });

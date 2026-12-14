@@ -103,6 +103,8 @@ export interface ReadPagesOptions {
 	concurrency?: number;
 	fetchImpl?: typeof fetch;
 	log: RunLog;
+	/** Which page budget to draw from; counter-searches have their own. */
+	resource?: "pages" | "counterPages";
 	targets: readonly MergedResult[];
 }
 
@@ -115,20 +117,21 @@ export async function readPages(
 	options: ReadPagesOptions
 ): Promise<{ pages: PageText[]; failures: PageFailure[] }> {
 	const { budget, cache, log } = options;
+	const resource = options.resource ?? "pages";
 	const maxChars = budget.limits.maxCharsPerPage;
 	const pages: PageText[] = [];
 	const failures: PageFailure[] = [];
 
 	const targets: MergedResult[] = [];
 	for (const t of options.targets) {
-		if (!budget.canUse("pages")) {
+		if (!budget.canUse(resource)) {
 			failures.push({
 				url: t.url,
-				reason: `Page budget used up (${budget.limits.pages} per run)`,
+				reason: `Page budget used up (${budget.limits[resource]} per run)`,
 			});
 			continue;
 		}
-		budget.use("pages");
+		budget.use(resource);
 		targets.push(t);
 	}
 

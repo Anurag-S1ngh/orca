@@ -324,3 +324,93 @@ export async function planQueries(
 		};
 	}
 }
+
+const counterSchema = z.object({
+	queries: z.array(
+		z.object({
+			query: z.string(),
+			language: z.string().describe("ISO 639-1 code of the query text"),
+			rationale: z
+				.string()
+				.describe(
+					"One short sentence: what counter-evidence this search should find"
+				),
+		})
+	),
+});
+
+const COUNTER_INSTRUCTIONS = `${PLANNER_INSTRUCTIONS}
+
+Now the founder asks you to search HARDER for evidence AGAINST the idea: signs that these customers do not pay, stopped paying, use free options, or that startups in this space failed. Write only new searches that differ from the ones already run.`;
+
+export interface PlanCounterOptions extends PlanQueriesOptions {
+	/** Searches already in the plan; new ones must differ. */
+	existing: readonly PlannedQuery[];
+}
+
+/**
+ * Extra "against" searches for "Search harder against this idea". Same
+ * fallback as the main planner: fixed templates when no model answers.
+ */
+export async function planCounterQueries(
+	options: PlanCounterOptions
+): Promise<PlannedQuery[]> {
+	const { input, candidates, budget, log, existing } = options;
+	const total = options.total ?? budget.remaining("counterSearches");
+	const collector = new QueryCollector();
+	for (const q of existing) {
+		collector.add(q);
+	}
+	const before = collector.picked.length;
+	const language = guessMarketLanguage(input.region);
+
+	try {
+		const { object } = await generateStructured({
+			candidates,
+			schema: counterSchema,
+			instructions: COUNTER_INSTRUCTIONS,
+			prompt: `${buildPrompt(input, { ...allocateQueries(0), against: total }, language)}\n\nAlready searched:\n${existing.map((q) => `- ${q.query}`).join("\n")}`,
+			budget,
+			log,
+			maxOutputTokens: 4000,
+		});
+		collector.addUpTo(
+			object.queries.map((q) => ({
+				...q,
+				goal: "against" as const,
+				counter: true,
+			})),
+			total
+		);
+	} catch (error) {
+		if (
+			!(
+				error instanceof AllModelsFailedError ||
+				error instanceof BudgetExceededError
+			)
+		) {
+			throw error;
+		}
+		log.add({
+			step: "plan",
+			level: "warn",
+			message: "Counter-search planner fell back to templates",
+		});
+	}
+	const added = collector.picked.length - before;
+	collector.addUpTo(
+		templateQueries(input).against.map((query) => ({
+			goal: "against" as const,
+			query,
+			language: "en",
+			rationale: "Template search (fallback)",
+			counter: true,
+		})),
+		total - added
+	);
+
+	return collector.picked.slice(before).map((q, i) => ({
+		...q,
+		id: `c${String(i + 1 + existing.filter((e) => e.counter).length).padStart(2, "0")}`,
+	}));
+}

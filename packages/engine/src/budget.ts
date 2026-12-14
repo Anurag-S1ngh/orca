@@ -13,6 +13,8 @@ export const budgetLimitsSchema = z.object({
 	/** Extra searches the founder can unlock with "Search harder against this idea". */
 	counterSearches: z.number().int().nonnegative(),
 	pages: z.number().int().positive(),
+	/** Extra pages for the counter-searches, so they work after the main 40 are read. */
+	counterPages: z.number().int().nonnegative(),
 	aiCalls: z.number().int().positive(),
 	maxCharsPerPage: z.number().int().positive(),
 });
@@ -22,6 +24,7 @@ export const DEFAULT_BUDGET: BudgetLimits = {
 	searches: 15,
 	counterSearches: 5,
 	pages: 40,
+	counterPages: 10,
 	// ~11 successful calls for 40 pages; the rest absorbs failed attempts on busy free models.
 	aiCalls: 40,
 	maxCharsPerPage: 12_000,
@@ -31,6 +34,8 @@ export const budgetUsageSchema = z.object({
 	searches: z.number().int().nonnegative(),
 	counterSearches: z.number().int().nonnegative(),
 	pages: z.number().int().nonnegative(),
+	// Default: runs saved before counter-search existed.
+	counterPages: z.number().int().nonnegative().default(0),
 	aiCalls: z.number().int().nonnegative(),
 	inputTokens: z.number().int().nonnegative(),
 	outputTokens: z.number().int().nonnegative(),
@@ -45,6 +50,7 @@ export const EMPTY_USAGE: BudgetUsage = {
 	searches: 0,
 	counterSearches: 0,
 	pages: 0,
+	counterPages: 0,
 	aiCalls: 0,
 	inputTokens: 0,
 	outputTokens: 0,

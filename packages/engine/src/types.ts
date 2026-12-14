@@ -29,6 +29,8 @@ export const plannedQuerySchema = z.object({
 	/** ISO 639-1 code of the query text, e.g. "fr". */
 	language: z.string().min(2).max(5),
 	rationale: z.string().max(240),
+	/** Added later by "Search harder against this idea"; uses the counter budgets. */
+	counter: z.boolean().optional(),
 });
 export type PlannedQuery = z.infer<typeof plannedQuerySchema>;
 

@@ -2,6 +2,7 @@ export type BudgetResource =
 	| "searches"
 	| "counterSearches"
 	| "pages"
+	| "counterPages"
 	| "aiCalls";
 
 export class BudgetExceededError extends Error {
