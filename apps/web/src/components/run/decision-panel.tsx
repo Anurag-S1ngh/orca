@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@orca/ui/components/button";
+import { Input } from "@orca/ui/components/input";
 import { Label } from "@orca/ui/components/label";
 import { Textarea } from "@orca/ui/components/textarea";
 import { useMutation } from "@tanstack/react-query";
@@ -9,8 +10,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { buildReport, DECISION_TEXT, downloadText } from "@/lib/report";
 import type { RunState } from "@/lib/run";
-import { compareGuess, GUESS_TEXT, VERDICT_TEXT } from "@/lib/run";
+import { compareGuess, GUESS_TEXT, segmentsOf, VERDICT_TEXT } from "@/lib/run";
 import { client } from "@/utils/orpc";
+import type { MathsDraft } from "./market-maths";
+import { MarketMathsFields, parseMaths, suggestedDraft } from "./market-maths";
 
 type Choice = keyof typeof DECISION_TEXT;
 const CHOICES = Object.entries(DECISION_TEXT) as [Choice, string][];
@@ -51,6 +54,7 @@ function Reveal({ run }: { run: RunState }) {
 			{decision ? (
 				<p className="mt-3 text-sm">
 					You decided: <strong>{DECISION_TEXT[decision.choice]}</strong>
+					{decision.target ? ` · Focus: ${decision.target}` : null}
 				</p>
 			) : null}
 			<Button
@@ -74,6 +78,11 @@ export function DecisionPanel({
 	const [choice, setChoice] = useState<Choice | null>(null);
 	const [reason, setReason] = useState("");
 	const [changeMyMind, setChangeMyMind] = useState("");
+	const segments = segmentsOf(run.evidence);
+	const [target, setTarget] = useState(
+		run.input.targetCustomer ?? segments[0]?.name ?? ""
+	);
+	const [maths, setMaths] = useState<MathsDraft>(() => suggestedDraft(run));
 
 	const decide = useMutation({
 		mutationFn: (picked: Choice) =>
@@ -82,6 +91,8 @@ export function DecisionPanel({
 				choice: picked,
 				reason,
 				changeMyMind,
+				target: target.trim() || undefined,
+				marketMaths: parseMaths(maths),
 			}),
 		onSuccess: ({ decision }) =>
 			setRun((current) => ({
@@ -112,6 +123,34 @@ export function DecisionPanel({
 				Orca does not decide for you. Your guess is revealed after you commit.
 			</p>
 			<form className="mt-4 grid gap-4" onSubmit={onSubmit}>
+				<div className="grid gap-2">
+					<Label htmlFor="target">
+						Which customer group will you focus on?
+					</Label>
+					{segments.length > 0 ? (
+						<div className="flex flex-wrap gap-2">
+							{segments.map((g) => (
+								<Button
+									aria-pressed={target === g.name}
+									key={g.name}
+									onClick={() => setTarget(g.name)}
+									size="sm"
+									type="button"
+									variant={target === g.name ? "secondary" : "outline"}
+								>
+									{g.name} ({g.for} for · {g.against} against)
+								</Button>
+							))}
+						</div>
+					) : null}
+					<Input
+						id="target"
+						maxLength={200}
+						onChange={(e) => setTarget(e.target.value)}
+						value={target}
+					/>
+				</div>
+				<MarketMathsFields draft={maths} onChange={setMaths} run={run} />
 				<fieldset className="grid gap-2">
 					<legend className="sr-only">Decision</legend>
 					{CHOICES.map(([value, label]) => (

@@ -4,6 +4,7 @@ import {
 	SOURCE_TYPE_TEXT,
 	SPEND_BOX_LABELS,
 	VERDICT_TEXT,
+	yearlyRevenue,
 } from "./run";
 
 export const DECISION_TEXT = {
@@ -45,6 +46,15 @@ export function buildReport(run: RunState): string {
 			`- Why: ${progress.decision.reason}`,
 			`- What would change my mind: ${progress.decision.changeMyMind}`
 		);
+		if (progress.decision.target) {
+			lines.push(`- Focus customer group: ${progress.decision.target}`);
+		}
+		const m = progress.decision.marketMaths;
+		if (m) {
+			lines.push(
+				`- Market maths (founder's numbers): ${m.customers} customers × ${m.sharePercent}% × ${m.monthlyPrice} ${m.currency}/month × 12 = ${Math.round(yearlyRevenue(m))} ${m.currency}/year`
+			);
+		}
 	}
 	lines.push("", "## Evidence", "");
 	for (const e of counted) {

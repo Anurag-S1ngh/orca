@@ -72,3 +72,45 @@ export function compareGuess(
 	}
 	return guess === "partly" || verdict === "partly" ? "near" : "miss";
 }
+
+const MAX_SEGMENTS = 6;
+
+/** Customer groups named in the evidence, with how much evidence says each pays. */
+export function segmentsOf(
+	evidence: readonly EvidenceItem[]
+): { name: string; for: number; against: number }[] {
+	const groups = new Map<
+		string,
+		{ name: string; for: number; against: number }
+	>();
+	for (const e of evidence) {
+		if (!e.segment || e.founderVote === "not_relevant") {
+			continue;
+		}
+		const key = e.segment.trim().toLowerCase();
+		const group = groups.get(key) ?? {
+			name: e.segment.trim(),
+			for: 0,
+			against: 0,
+		};
+		group[e.stance] += 1;
+		groups.set(key, group);
+	}
+	return [...groups.values()]
+		.sort((a, b) => b.for + b.against - (a.for + a.against))
+		.slice(0, MAX_SEGMENTS);
+}
+
+export interface MarketMaths {
+	currency: string;
+	customers: number;
+	monthlyPrice: number;
+	sharePercent: number;
+}
+
+const MONTHS = 12;
+const PERCENT = 100;
+
+export function yearlyRevenue(m: MarketMaths): number {
+	return m.customers * (m.sharePercent / PERCENT) * m.monthlyPrice * MONTHS;
+}
