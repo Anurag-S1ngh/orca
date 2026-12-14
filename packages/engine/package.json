@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc -b",
     "check-types": "tsc -b && tsc -p tsconfig.test.json",
+    "eval": "bun run scripts/eval.ts",
     "phase1": "bun --env-file=../../apps/server/.env run scripts/phase1.ts",
     "test": "bun test"
   },
