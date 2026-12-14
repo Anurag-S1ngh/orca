@@ -44,6 +44,9 @@ export function ProgressPanel({
 }) {
 	const { usage, limits, progress, plan } = run;
 	const pagesOk = run.pages.filter((p) => p.status === "ok").length;
+	const pageLimit =
+		limits.pages +
+		(plan.queries.some((q) => q.counter) ? limits.counterPages : 0);
 	const events = run.events.slice(-RECENT_EVENTS).reverse();
 
 	return (
@@ -79,7 +82,7 @@ export function ProgressPanel({
 				<div>
 					<dt className="text-muted-foreground">Pages read</dt>
 					<dd className="font-mono">
-						{pagesOk}/{limits.pages}
+						{pagesOk}/{pageLimit}
 					</dd>
 				</div>
 				<div>

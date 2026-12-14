@@ -10,7 +10,7 @@ import { ProgressPanel } from "@/components/run/progress-panel";
 import { stageOf, usePipeline } from "@/components/run/use-pipeline";
 
 function RunView({ id }: { id: string }) {
-	const { run, running, error, retry, retryFailedPages, setRun } =
+	const { run, running, error, retry, retryFailedPages, searchHarder, setRun } =
 		usePipeline(id);
 
 	if (run.isError) {
@@ -31,6 +31,8 @@ function RunView({ id }: { id: string }) {
 	const stage = stageOf(state.status);
 	const researching = stage !== "review" && stage !== "decided";
 	const failedPages = state.progress.failedExtractUrls.length;
+	const counterQueries = state.plan.queries.filter((q) => q.counter);
+	const searchedHarder = counterQueries.length > 0;
 
 	return (
 		<main className="mx-auto grid w-full max-w-3xl gap-6 px-5 py-10">
@@ -86,6 +88,28 @@ function RunView({ id }: { id: string }) {
 			{researching ? null : (
 				<>
 					<HeadlinePanel headline={state.headline} />
+					{searchedHarder ? (
+						<p className="text-muted-foreground text-sm">
+							Searched harder: {counterQueries.length} extra searches for
+							evidence against the idea are included.
+						</p>
+					) : null}
+					{stage === "review" && !searchedHarder ? (
+						<div className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm">
+							<span>
+								Not convinced? Run 5 more searches aimed only at evidence that
+								they don't pay.
+							</span>
+							<Button
+								disabled={running}
+								onClick={searchHarder}
+								size="sm"
+								variant="outline"
+							>
+								{running ? "Searching…" : "Search harder against this idea"}
+							</Button>
+						</div>
+					) : null}
 					<EvidenceList
 						locked={stage === "decided"}
 						run={state}

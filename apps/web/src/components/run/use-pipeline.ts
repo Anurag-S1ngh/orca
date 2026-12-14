@@ -121,6 +121,21 @@ export function usePipeline(runId: string) {
 		[runId, refresh, track]
 	);
 
+	/** "Search harder against this idea": extra counter-searches, then read and extract their pages. */
+	const searchHarder = useCallback(
+		() =>
+			track(async () => {
+				await withRetry(() => client.research.counterSearch({ runId }));
+				refresh();
+				await drain(
+					() => client.research.read({ runId, max: PAGES_PER_READ }),
+					refresh
+				);
+				await drain(() => client.research.extract({ runId }), refresh);
+			}),
+		[runId, refresh, track]
+	);
+
 	/** Re-queues pages whose extraction failed on busy free models, then extracts them. */
 	const retryFailedPages = useCallback(
 		() =>
@@ -157,5 +172,5 @@ export function usePipeline(runId: string) {
 		[queryClient, options.queryKey]
 	);
 
-	return { run, running, error, retry, retryFailedPages, setRun };
+	return { run, running, error, retry, retryFailedPages, searchHarder, setRun };
 }
