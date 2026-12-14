@@ -56,7 +56,7 @@ test("synthesize keeps only cited sentences", async () => {
 		gaps: [{ text: "Nobody serves tiny studios", evidenceIds: [] }],
 		devilsAdvocate: [
 			{
-				text: "Studios already get reminders free in Xero",
+				text: "Studios already get reminders free in Xero [ev_0b].",
 				evidenceIds: ["ev_b"],
 			},
 			{ text: "Invented claim", evidenceIds: ["ev_x"] },
@@ -73,7 +73,7 @@ test("synthesize keeps only cited sentences", async () => {
 	expect(s.competitors.map((c) => c.name)).toEqual(["Chaser"]);
 	expect(s.gaps).toEqual([]);
 	expect(s.devilsAdvocate.map((d) => d.text)).toEqual([
-		"Studios already get reminders free in Xero",
+		"Studios already get reminders free in Xero.",
 	]);
 	expect(s.droppedUncited).toBe(2);
 	expect(s.modelId).toBe("synth");

@@ -8,6 +8,12 @@ import type { ResearchInput } from "../types";
 import type { Evidence } from "./types";
 
 const QUOTE_CHARS = 280;
+const INLINE_IDS = /\s*\[ev_[0-9a-f]+\]/gu;
+
+/** The model often repeats citations inside the sentence; they are shown separately. */
+function stripIds(text: string): string {
+	return text.replace(INLINE_IDS, "").trim();
+}
 const MAX_ITEMS = 6;
 
 const citedText = z.object({
@@ -126,9 +132,23 @@ export async function synthesize(
 		maxOutputTokens: 8000,
 	});
 	const known = new Set(evidence.map((e) => e.id));
-	const competitors = keepCited(result.object.competitors, known);
-	const gaps = keepCited(result.object.gaps, known);
-	const devil = keepCited(result.object.devilsAdvocate, known);
+	const { object } = result;
+	const competitors = keepCited(
+		object.competitors.map((c) => ({
+			...c,
+			pricing: stripIds(c.pricing),
+			complaint: stripIds(c.complaint),
+		})),
+		known
+	);
+	const gaps = keepCited(
+		object.gaps.map((g) => ({ ...g, text: stripIds(g.text) })),
+		known
+	);
+	const devil = keepCited(
+		object.devilsAdvocate.map((d) => ({ ...d, text: stripIds(d.text) })),
+		known
+	);
 	return {
 		competitors: competitors.kept,
 		gaps: gaps.kept,
