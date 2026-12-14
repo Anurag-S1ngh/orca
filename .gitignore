@@ -13,9 +13,12 @@ apps/web/src/routeTree.gen.ts
 local.db
 local.db-*
 
-# Environment variables
+# Environment variables (never commit these)
 .env
-.env*.local
+.env.*
+!.env.schema
+!.env.example
+.env.keys
 
 # IDEs and editors
 .vscode/*
